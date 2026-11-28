@@ -286,6 +286,7 @@ const server = new Server({
 		/* a line typed into the dev terminal that isn't b or stop */
 	},
 	status: server => [{ label: 'deepest dig', value: deepest(server) }], // Optional, the game's own numbers
+	watch: '/spectate/:gameId', // Optional, the screen that watches a room if not paths.watch; false for none
 });
 
 await server.ready; // Listening (and in development, the client built); rejects "Port 3000 is already in use"
@@ -310,11 +311,12 @@ The Server runs on `serve` from `@vanilla-bean/components/app`, so a game wires 
 	"players": 5,
 	"uptime": 5400,
 	"memory": 52428800,
-	"metrics": [{ "label": "deepest dig", "value": 42 }]
+	"metrics": [{ "label": "deepest dig", "value": 42 }],
+	"rooms": [{ "id": "hQzZv", "name": "Friday", "players": 3, "watch": "#/watch/hQzZv" }]
 }
 ```
 
-`connections` is the pages with the game socket open, `games` and `players` what's in `server.games`, `uptime` in seconds and `memory` (rss) in bytes. `metrics` is whatever the `status` option returns: a few numbers worth seeing at a glance, each `{ label, value }`. It's counts only, never names, since an exposed game answers it to anyone; a `status` that throws leaves `metrics` empty and logs a warning.
+`connections` is the pages with the game socket open, `games` and `players` what's in `server.games`, `uptime` in seconds and `memory` (rss) in bytes. `metrics` is whatever the `status` option returns: a few numbers worth seeing at a glance, each `{ label, value }`. `rooms` is each game in `server.games`, its players counted, and `watch` the link to the screen that watches it: the `watch` option's path (`paths.watch` by default), or null with `watch: false` for a game without one. Players are counted, never named, since an exposed game answers this to anyone; the rooms are the ones `GET /games` already lists to anyone. A `status` that throws leaves `metrics` empty and logs a warning.
 
 `server.port`, `server.url` and `server.hostname` come from the listening server: `port` is the one asked for until then, `url` and `hostname` are undefined. Saved games load once listening.
 

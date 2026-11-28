@@ -7,6 +7,8 @@ import { devConsole, handleExit, serve, serveStatic } from '@vanilla-bean/compon
 import { simpleId } from '../utils/identifiers.js';
 import { autoPort } from '../utils/port.js';
 
+import { href, paths } from '../client/paths.js';
+
 import consoleLogger from './consoleLogger.js';
 import Database from './Database.js';
 
@@ -84,6 +86,8 @@ export default class Server {
 	 *   terminal that isn't `b` or `stop`
 	 * @param {Function} [options.status] - (server) => [{ label, value }]: the game's own numbers worth watching from
 	 *   outside, added to what /.well-known/web-game says of every game
+	 * @param {string|false} [options.watch] - The path of the screen that watches a room (default paths.watch), or false
+	 *   for a game without one: /.well-known/web-game links each room to it
 	 * @param {object} [options.websocket] - Optional websocket handlers
 	 * @param {Function} [options.websocket.message] - Custom message handler (socket, message)
 	 * @param {Function} [options.websocket.open] - Custom open handler (socket)
@@ -101,6 +105,7 @@ export default class Server {
 		build,
 		devConsole: commands,
 		status,
+		watch = paths.watch,
 		websocket,
 		exit = true,
 		static: statics,
@@ -115,6 +120,7 @@ export default class Server {
 		// Built-in files (the client's build) for what the router leaves: true for client/build, or serveStatic's options
 		({ build, statics: this.statics } = ownBuild(build, statics === true ? {} : statics));
 		this.status = status;
+		this.watchPath = watch;
 
 		this.logger = logger || consoleLogger({ verbosity });
 
@@ -453,8 +459,9 @@ export default class Server {
 
 	/**
 	 * How the game is doing, in numbers, for whatever watches it (web-game-mother-hub): who has it open, how many games
-	 * are going and the players in them, and anything the game adds through its `status` option. Counts only, never
-	 * names: an exposed game answers this to anyone.
+	 * are going and the players in them, each room and where to watch it, and anything the game adds through its
+	 * `status` option. Players by count only, never by name: an exposed game answers this to anyone. The rooms are the
+	 * ones GET /games already lists to anyone.
 	 * @returns {object} The status
 	 */
 	statusReport() {
@@ -474,6 +481,12 @@ export default class Server {
 			uptime: Math.round(process.uptime()),
 			memory: process.memoryUsage().rss,
 			metrics,
+			rooms: games.map(game => ({
+				id: game.id,
+				name: game.name,
+				players: game.players?.size ?? 0,
+				watch: this.watchPath ? href(this.watchPath, { gameId: game.id }) : null,
+			})),
 		};
 	}
 

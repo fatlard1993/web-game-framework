@@ -296,6 +296,21 @@ describe('Server status', () => {
 
 		expect(report).toMatchObject({ games: 2, metrics: [] });
 	});
+
+	test('lists each room with its player count and where to watch it', async () => {
+		const { rooms } = await status();
+
+		expect(rooms).toHaveLength(2);
+		expect(rooms.find(room => room.name === 'two')).toMatchObject({ players: 2 });
+		for (const room of rooms) expect(room.watch).toBe(`#/watch/${room.id}`);
+	});
+
+	test("a game's own watch path, or none", async () => {
+		const [room] = (await status({ watch: '/spectate/:gameId' })).rooms;
+
+		expect(room.watch).toBe(`#/spectate/${room.id}`);
+		expect((await status({ watch: false })).rooms.map(({ watch }) => watch)).toEqual([null, null]);
+	});
 });
 
 describe('Server games that fail to construct', () => {
