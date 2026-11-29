@@ -2,6 +2,8 @@ import { Notify, failureReason } from '@vanilla-bean/components';
 
 import { getGame } from './api.js';
 import gameContext from './gameContext.js';
+import { href, paths } from './paths.js';
+import { forgetSeat, seatOf } from './secrets.js';
 import socket, { announce, onMessage } from './socket.js';
 
 /**
@@ -19,25 +21,48 @@ import socket, { announce, onMessage } from './socket.js';
  * @param {Function} [options.onState] - (view, message) for each view of the game this page is sent (Game.viewFor)
  * @param {Function} [options.onUpdate] - (message) for the game's other broadcasts (presence, a custom update)
  * @param {Function} [options.notMember] - This browser isn't a player in it (and isn't watching): where to go instead
- * @param {Function} [options.gone] - The game doesn't exist (or was deleted while open)
+ * @param {Function} [options.gone] - The game doesn't exist (or was deleted while open); this browser's seat in it is
+ * forgotten either way. Without one, a toast says so and the page goes `home`
+ * @param {string} [options.home] - Where a gone game sends the page without a `gone` (default: the start screen)
+ * @param {object} [options.owner] - The view that shows the game: when it's destroyed the page stops following the game,
+ * and a view gone before the game arrived never starts
  * @param {Function} [options.failed] - (reason, result) the game couldn't be loaded (the server unreachable or
  * failing): not a sign it's gone. Without one, a danger toast says why
  * @param {boolean} [options.watch] - Watch it rather than play
- * @param {string} [options.playerId] - Who this browser is in it (default: what joining kept, localStorage[gameId])
+ * @param {string} [options.playerId] - Who this browser is in it (default: the seat joining kept, seatOf(gameId))
  * @returns {Promise<{ game?: object, playerId?: string, leave: Function }>} The game as first fetched, who this page
  * is in it, and leave() to stop following it
  */
 const enterGame = async (
 	gameId,
-	{ onState, onUpdate, notMember, gone, failed, watch = false, playerId = localStorage.getItem(gameId) } = {},
+	{
+		onState,
+		onUpdate,
+		notMember,
+		gone: onGone,
+		home = href(paths.start),
+		owner,
+		failed,
+		watch = false,
+		playerId = seatOf(gameId),
+	} = {},
 ) => {
 	const nothing = { leave: () => {} };
+	const gone = () => {
+		forgetSeat(gameId);
+		if (onGone) return onGone();
+		new Notify({ intent: 'danger', content: 'That game is gone' });
+		window.location.href = home;
+	};
 	const fetched = await getGame(gameId, { invalidateAfter: 0 });
 	const { body: game, response } = fetched;
 
+	// The view that asked was taken down while the game was on its way: nothing to show it on
+	if (owner?.elem && !owner.elem.isConnected) return nothing;
+
 	// Only the server saying so means the game is gone; an unreachable or failing server doesn't
 	if (response?.status === 404) {
-		gone?.();
+		gone();
 
 		return nothing;
 	}
@@ -60,7 +85,7 @@ const enterGame = async (
 	const stopListening = onMessage(message => {
 		if (message.gameId !== gameId) return;
 		if (message.update === 'state') onState?.(message, message);
-		else if (message.update === 'removedGame') gone?.();
+		else if (message.update === 'removedGame') gone();
 		else onUpdate?.(message);
 	});
 	// Back from a lost connection: say where this page is again, and the view comes with the answer
@@ -69,15 +94,15 @@ const enterGame = async (
 	socket.addEventListener('open', reconnected);
 	announce(true);
 
-	return {
-		game,
-		playerId: watch ? undefined : playerId,
-		leave: () => {
-			stopListening();
-			socket.removeEventListener('open', reconnected);
-			if (gameContext.gameId === gameId) Object.assign(gameContext, { gameId: '', playerId: '', watch: false });
-		},
+	const leave = () => {
+		stopListening();
+		socket.removeEventListener('open', reconnected);
+		if (gameContext.gameId === gameId) Object.assign(gameContext, { gameId: '', playerId: '', watch: false });
 	};
+
+	owner?.addCleanup?.(`enterGame:${gameId}`, leave);
+
+	return { game, playerId: watch ? undefined : playerId, leave };
 };
 
 export default enterGame;

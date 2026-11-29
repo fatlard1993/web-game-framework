@@ -62,4 +62,44 @@ describe("a game that can't be entered", () => {
 		expect(gone).not.toHaveBeenCalled();
 		expect(await screen.findByText("Couldn't load the game: The database is locked")).toBeInTheDocument();
 	});
+
+	test("a gone game forgets this browser's seat, and without a gone handler says so and goes home", async () => {
+		fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () =>
+			Response.json({ message: 'Game not found' }, { status: 404 }),
+		);
+		localStorage.setItem('wgf.seat.g-gone', 'p1');
+		window.location.hash = '#/play/g-gone';
+
+		await enterGame('g-gone', { home: '#/hub' });
+
+		expect(localStorage.getItem('wgf.seat.g-gone')).toBe(null);
+		expect(window.location.hash).toBe('#/hub');
+		expect(await screen.findByText('That game is gone')).toBeInTheDocument();
+	});
+
+	test('a view taken down before its game arrived never starts following it', async () => {
+		fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () =>
+			Response.json({ id: 'g-late', players: [{ id: 'p1' }] }),
+		);
+		const owner = { elem: document.createElement('div'), addCleanup: jest.fn() };
+
+		const entered = await enterGame('g-late', { owner, playerId: 'p1' });
+
+		expect(entered.game).toBeUndefined();
+		expect(owner.addCleanup).not.toHaveBeenCalled();
+	});
+
+	test("a view on the page follows the game until it's destroyed, entered as the seat this browser kept", async () => {
+		fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () =>
+			Response.json({ id: 'g-seat', players: [{ id: 'p9' }] }),
+		);
+		const owner = { elem: document.body.appendChild(document.createElement('div')), addCleanup: jest.fn() };
+
+		localStorage.setItem('g-seat', 'p9');
+		const entered = await enterGame('g-seat', { owner });
+
+		expect(entered.playerId).toBe('p9');
+		expect(owner.addCleanup).toHaveBeenCalledWith('enterGame:g-seat', entered.leave);
+		entered.leave();
+	});
 });
