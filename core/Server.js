@@ -103,6 +103,8 @@ export default class Server {
 	 *   for a game without one: /.well-known/web-game links each room to it
 	 * @param {boolean} [options.table] - Keep one game in being, the open table (createTable): made when none was saved,
 	 *   and named by GET /table
+	 * @param {object} [options.serve] - Anything else for the server kit's serve (and Bun.serve): maxRequestBodySize,
+	 *   tls, the hosts it answers to
 	 * @param {object} [options.websocket] - Optional websocket handlers
 	 * @param {Function} [options.websocket.message] - Custom message handler (socket, message)
 	 * @param {Function} [options.websocket.open] - Custom open handler (socket)
@@ -125,6 +127,7 @@ export default class Server {
 		exit = true,
 		static: statics,
 		table = false,
+		serve: serveOptions = {},
 	}) {
 		this.clients = {};
 		this.games = {};
@@ -183,6 +186,7 @@ export default class Server {
 		 * @type {Promise<Server>}
 		 */
 		this.ready = serve({
+			...serveOptions,
 			port,
 			hostname,
 			build,
