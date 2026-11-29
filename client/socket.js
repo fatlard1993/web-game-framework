@@ -14,7 +14,7 @@ import { secretOf } from './secrets.js';
  * - Message listener tracking (survives reconnections)
  * @example
  * ```js
- * import socket, { onMessage } from '@fatlard1993/web-game-framework/client/socket';
+ * import socket, { onMessage } from '@vanilla-bean/web-game-framework/client/socket';
  *
  * const cleanup = onMessage(data => {
  *   console.log('Received:', data);

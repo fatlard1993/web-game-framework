@@ -1,4 +1,4 @@
-import { Game as BaseGame, refuse } from '@fatlard1993/web-game-framework';
+import { Game as BaseGame, refuse } from '@vanilla-bean/web-game-framework';
 
 import { TICK_MS, addPlayer, newState, step } from './rules.js';
 

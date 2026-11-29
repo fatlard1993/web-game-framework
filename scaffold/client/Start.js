@@ -1,6 +1,6 @@
 import { Button, Component, Elem, Notify, styled } from '@vanilla-bean/components';
-import { createGame, getGames, href, joinAndPlay, paths, seatOf } from '@fatlard1993/web-game-framework/client';
-import { View } from '@fatlard1993/web-game-framework/ui';
+import { createGame, getGames, href, joinAndPlay, paths, seatOf } from '@vanilla-bean/web-game-framework/client';
+import { View } from '@vanilla-bean/web-game-framework/ui';
 
 // The first screen, in pictures so anyone can play it: pick who you are (an animal), press play. There is one game for
 // everyone on this server, made the first time someone plays; the lobby at #/hub makes more, or watches one.

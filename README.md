@@ -22,7 +22,7 @@ How a game on the framework is written, its kits in a page, and what makes one f
 ## Installation
 
 ```bash
-bun add @fatlard1993/web-game-framework @vanilla-bean/components
+bun add @vanilla-bean/web-game-framework @vanilla-bean/components
 ```
 
 The component library is a peer: a game has it at least at the version in the framework's `peerDependencies`. Bun runs the server; the pages target the last two versions of Chrome, Edge, Firefox and Safari.
@@ -44,7 +44,7 @@ Two more commands keep games current:
 ## The server
 
 ```js
-import { Server, Game, basicGameRoutes, refuse } from '@fatlard1993/web-game-framework';
+import { Server, Game, basicGameRoutes, refuse } from '@vanilla-bean/web-game-framework';
 
 class Catch extends Game {
 	static version = 2; // saves from version 1 are migrated before the constructor reads them
@@ -99,7 +99,7 @@ new Server({
 
 ## The page
 
-From `@fatlard1993/web-game-framework/client`:
+From `@vanilla-bean/web-game-framework/client`:
 
 | Kit | What it does |
 | --- | --- |
@@ -141,7 +141,7 @@ table.change({ who: 'Ana', by: 1 }); // shown at once, sent, taken back if refus
 
 ## UI
 
-From `@fatlard1993/web-game-framework/ui`: `Stage` (the play area, filling the screen), `JoinCard` (a QR code and address a phone can open), `SoundToggle` (`icons` for a game's own), `ExitDialog` (`beforeExit`, `endLabel` to end the game for everyone), `GameTiles`, `Hub`, `Join`, `Create`, `GameInfoPopover`, and the layout `View`, `Toolbar` and `Body`. See [ui/README.md](./ui/README.md).
+From `@vanilla-bean/web-game-framework/ui`: `Stage` (the play area, filling the screen), `JoinCard` (a QR code and address a phone can open), `SoundToggle` (`icons` for a game's own), `ExitDialog` (`beforeExit`, `endLabel` to end the game for everyone), `GameTiles`, `Hub`, `Join`, `Create`, `GameInfoPopover`, and the layout `View`, `Toolbar` and `Body`. See [ui/README.md](./ui/README.md).
 
 ## Hosting: status and builds
 

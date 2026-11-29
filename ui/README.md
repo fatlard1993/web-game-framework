@@ -8,7 +8,7 @@ The lobby and the pieces of a game's screens, imported and given options. They d
 
 ## The lobby's logic, apart from its drawing
 
-The list of games, its live updates, this browser's seat in each and a load that failed are `watchGames` from `@fatlard1993/web-game-framework/client`, and joining is `joinAndPlay`: a game whose lobby is a shape of its own builds it on those rather than copying these views. `GameTiles` and `Hub` are two drawings of it.
+The list of games, its live updates, this browser's seat in each and a load that failed are `watchGames` from `@vanilla-bean/web-game-framework/client`, and joining is `joinAndPlay`: a game whose lobby is a shape of its own builds it on those rather than copying these views. `GameTiles` and `Hub` are two drawings of it.
 
 ## What's Included
 
@@ -33,7 +33,7 @@ The list of games, its live updates, this browser's seat in each and a load that
 ## Usage Patterns
 
 ```js
-import { Hub, Join, Create, GameTiles } from '@fatlard1993/web-game-framework/ui/GameRoom';
+import { Hub, Join, Create, GameTiles } from '@vanilla-bean/web-game-framework/ui/GameRoom';
 ```
 
 They assume you have:
@@ -57,7 +57,7 @@ DELETE /games/:id     # Delete game (GameTiles' bin, ExitDialog's endLabel)
 
 ## Customization Points
 
-Every screen's path is in one map, `paths` from `@fatlard1993/web-game-framework/client` (`start`, `hub`, `create`, `join`, `play`, `watch`), with `href(path, params)` to fill one in: a game's router keys its views by these, and the lobby's links build from them. A game whose paths differ gives Hub, Join, Create and GameInfoDialog the ones that differ as their `paths` option (`paths: { hub: '/lobby' }`).
+Every screen's path is in one map, `paths` from `@vanilla-bean/web-game-framework/client` (`start`, `hub`, `create`, `join`, `play`, `watch`), with `href(path, params)` to fill one in: a game's router keys its views by these, and the lobby's links build from them. A game whose paths differ gives Hub, Join, Create and GameInfoDialog the ones that differ as their `paths` option (`paths: { hub: '/lobby' }`).
 
 Each component accepts options for customization:
 

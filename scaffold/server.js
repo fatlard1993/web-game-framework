@@ -1,4 +1,4 @@
-import { Server, basicGameRoutes } from '@fatlard1993/web-game-framework';
+import { Server, basicGameRoutes } from '@vanilla-bean/web-game-framework';
 
 import Game from './Game.js';
 

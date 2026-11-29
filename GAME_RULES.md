@@ -12,7 +12,7 @@ How a game on this framework is written, shipped with the framework so it is as 
 
 ## The kits: build on them rather than writing your own
 
-Server (`@fatlard1993/web-game-framework`):
+Server (`@vanilla-bean/web-game-framework`):
 
 - `Game`: `state`, `actions` (each runs as the page's player; `refuse('why')` turns one down), `viewFor(playerId, { first })` for what each page is sent (`first` is the view a page gets as it opens or comes back after a lost connection: put a whole map there), `publish()` (by itself after every action).
 - Time: `every(ms, tick)` for a loop and `after(ms, then)` for a fuse or a respawn, both stopped when the game is deleted. A deleted game broadcasts nothing.
@@ -21,7 +21,7 @@ Server (`@fatlard1993/web-game-framework`):
 - `static events` lists what the game broadcasts; in development another is said.
 - `createTable({ apply })` with `Server({ table: true })` is one shared table anyone's page changes, with no seats (a scoreboard, a library, a tool).
 
-Page (`@fatlard1993/web-game-framework/client`):
+Page (`@vanilla-bean/web-game-framework/client`):
 
 - `enterGame(gameId, { onState, owner })` opens a game as this browser's seat (or `watch: true`); a gone game says so and goes home by itself.
 - `joinAndPlay(gameId, { name, body })` joins and goes to play; `watchGames(onChange)` is the lobby's list, live; `randomName()` names a player who didn't type one; `seatOf`, `forgetSeat` and `lastName` are this browser's seats and name.
@@ -31,7 +31,7 @@ Page (`@fatlard1993/web-game-framework/client`):
 - `stayFresh({ isBusy })` keeps a page left open on the server's newest build; `stayAwake()` keeps a phone's screen on; `nudge({ color })` buzzes it for a player's own moment.
 - `watchAll(ids)` and `followGame(pick)` are a TV watching several games, or the one it picks.
 
-UI (`@fatlard1993/web-game-framework/ui`): `Stage` (the play area, filling the screen), `JoinCard` (a QR code a phone can scan), `SoundToggle`, `ExitDialog`, `GameTiles` (games as tiles, joining with no form), and the lobby views `Hub`, `Join`, `Create`.
+UI (`@vanilla-bean/web-game-framework/ui`): `Stage` (the play area, filling the screen), `JoinCard` (a QR code a phone can scan), `SoundToggle`, `ExitDialog`, `GameTiles` (games as tiles, joining with no form), and the lobby views `Hub`, `Join`, `Create`.
 
 From `@vanilla-bean/components`: `fitToKeyboard()`, `vibrate()`, `readStorage()` and `writeStorage()` in `/utils`; `theme.media.sideways` and `short` for a phone on its side; `theme.colors.white` and `black` (the page's text and ground) for a light page; `Button`'s `confirm` for a press that can't be taken back.
 

@@ -11,11 +11,19 @@ import { parseArgs } from 'util';
 //   upgrade-game [folder]
 //
 // - its CLAUDE.md imports the framework's GAME_RULES.md, the conventions that move with the framework
+// - it depends on the framework by its published name, @vanilla-bean/web-game-framework, at this release's range, and
+//   its files import it by that name
 // - its package.json says what web-game-mother-hub needs to run it (webGame), its dev server restarts with --watch
 //   rather than --hot, and it asks for at least the component library the framework needs
 
 const OWN_PACKAGE = fileURLToPath(new URL('../package.json', import.meta.url));
-const RULES = '@node_modules/@fatlard1993/web-game-framework/GAME_RULES.md';
+const NAME = '@vanilla-bean/web-game-framework';
+// What the framework was called before it was published
+const OLD_NAME = '@fatlard1993/web-game-framework';
+const RULES = `@node_modules/${NAME}/GAME_RULES.md`;
+// A game's own files that may name the framework: never its dependencies or builds
+const SOURCES = new Bun.Glob('**/*.{js,mjs,md}');
+const SKIP = /(^|\/)(node_modules|build|dist|data|\.git)\//;
 
 // The lowest version a ^ or ~ range or a plain version allows, as numbers
 const floorOf = range => (/(\d+)\.(\d+)\.(\d+)/.exec(range ?? '') ?? []).slice(1).map(Number);
@@ -33,6 +41,21 @@ const below = (a, b) => {
 export const upgradeGame = async folder => {
 	const root = resolve(folder);
 	const done = [];
+	const own = JSON.parse(await readFile(OWN_PACKAGE, 'utf8'));
+	let renamed = 0;
+
+	for await (const file of SOURCES.scan({ cwd: root, dot: false })) {
+		if (SKIP.test(file)) continue;
+
+		const path = join(root, file);
+		const text = await readFile(path, 'utf8');
+
+		if (!text.includes(OLD_NAME)) continue;
+		await writeFile(path, text.replaceAll(OLD_NAME, NAME));
+		renamed++;
+	}
+	if (renamed) done.push(`${renamed} file${renamed === 1 ? '' : 's'} import the framework as ${NAME}`);
+
 	const claudePath = join(root, 'CLAUDE.md');
 	const claude = await readFile(claudePath, 'utf8').catch(() => null);
 
@@ -48,6 +71,11 @@ export const upgradeGame = async folder => {
 	const pkg = JSON.parse(await readFile(packagePath, 'utf8'));
 	const before = JSON.stringify(pkg);
 
+	if (pkg.dependencies?.[OLD_NAME]) {
+		delete pkg.dependencies[OLD_NAME];
+		pkg.dependencies[NAME] = `^${own.version}`;
+		done.push(`it depends on ${NAME} at ^${own.version}`);
+	}
 	if (!pkg.webGame) {
 		pkg.webGame = {
 			title: pkg.name,
@@ -62,7 +90,7 @@ export const upgradeGame = async folder => {
 		done.push('its dev server restarts with --watch');
 	}
 
-	const needed = JSON.parse(await readFile(OWN_PACKAGE, 'utf8')).peerDependencies['@vanilla-bean/components'];
+	const needed = own.peerDependencies['@vanilla-bean/components'];
 	const asked = pkg.dependencies?.['@vanilla-bean/components'];
 
 	if (asked && below(floorOf(asked), floorOf(needed))) {

@@ -1,6 +1,14 @@
 import { Button, Component, Dialog, Link, styled } from '@vanilla-bean/components';
-import { act, createInput, createSound, enterGame, href, isTouch, paths } from '@fatlard1993/web-game-framework/client';
-import { JoinCard, SoundToggle, Stage, View } from '@fatlard1993/web-game-framework/ui';
+import {
+	act,
+	createInput,
+	createSound,
+	enterGame,
+	href,
+	isTouch,
+	paths,
+} from '@vanilla-bean/web-game-framework/client';
+import { JoinCard, SoundToggle, Stage, View } from '@vanilla-bean/web-game-framework/ui';
 
 import { FIELD } from '../rules.js';
 

@@ -10,7 +10,7 @@
 		"test": "bun test"
 	},
 	"dependencies": {
-		"@fatlard1993/web-game-framework": "{{framework}}",
+		"@vanilla-bean/web-game-framework": "{{framework}}",
 		"@vanilla-bean/components": "{{vbc}}"
 	},
 	"webGame": {

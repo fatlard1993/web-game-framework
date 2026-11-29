@@ -18,8 +18,8 @@ import { ActionRefused } from '../actions.js';
  * @param {boolean} [options.deleteOnlyEmpty] - A game is deleted only when no one is in it (bots aside)
  * @returns {Function} Router middleware function
  * @example
- * import { Server } from '@fatlard1993/web-game-framework';
- * import basicGameRoutes from '@fatlard1993/web-game-framework/core/router/basicGameRoutes';
+ * import { Server } from '@vanilla-bean/web-game-framework';
+ * import basicGameRoutes from '@vanilla-bean/web-game-framework/core/router/basicGameRoutes';
  *
  * const router = server => async request => {
  *   const response = await basicGameRoutes({ logger: myLogger })(request, server);

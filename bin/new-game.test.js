@@ -32,7 +32,7 @@ describe('newGame', () => {
 
 		expect(name).toBe('rocks');
 		expect(manifest.name).toBe('rocks');
-		expect(manifest.dependencies['@fatlard1993/web-game-framework']).toBe(
+		expect(manifest.dependencies['@vanilla-bean/web-game-framework']).toBe(
 			'github:fatlard1993/web-game-framework#abc123',
 		);
 		expect(manifest.dependencies['@vanilla-bean/components']).toMatch(/^\^7\./);
@@ -115,7 +115,7 @@ describe('newGame', () => {
 		});
 		expect(manifest.icons[0].src).toBe('./favicon.svg');
 		expect(await readFile(join(folder, 'CLAUDE.md'), 'utf8')).toContain(
-			'@node_modules/@fatlard1993/web-game-framework/GAME_RULES.md',
+			'@node_modules/@vanilla-bean/web-game-framework/GAME_RULES.md',
 		);
 	});
 });

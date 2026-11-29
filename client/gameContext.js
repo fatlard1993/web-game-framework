@@ -7,7 +7,7 @@ import Players from '../core/Players.js';
  * Extends Players Map with helper to get current player
  * @example
  * ```js
- * import gameContext from '@fatlard1993/web-game-framework/client/gameContext';
+ * import gameContext from '@vanilla-bean/web-game-framework/client/gameContext';
  *
  * gameContext.gameId = 'abc123';
  * gameContext.playerId = 'player1';

@@ -1,9 +1,9 @@
 import { Page, Router } from '@vanilla-bean/components';
 import { fitToKeyboard } from '@vanilla-bean/components/utils';
-import { paths, stayFresh } from '@fatlard1993/web-game-framework/client';
-import { Create, Hub, Join } from '@fatlard1993/web-game-framework/ui';
+import { paths, stayFresh } from '@vanilla-bean/web-game-framework/client';
+import { Create, Hub, Join } from '@vanilla-bean/web-game-framework/ui';
 
-import '@fatlard1993/web-game-framework/client/socket';
+import '@vanilla-bean/web-game-framework/client/socket';
 import '@vanilla-bean/components/app/reloadOnBuild';
 
 import Play from './Play.js';

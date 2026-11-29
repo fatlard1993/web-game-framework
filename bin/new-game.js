@@ -12,12 +12,11 @@ import { parseArgs } from 'util';
 // The title, description and color are the game's face: its page title, web manifest and README, which is what a
 // browser, a phone's home screen and web-game-mother-hub's card show of it. Without a color, one is made from the name.
 //
-// The framework is depended on from GitHub unless a spec is given (a project that pins a commit passes its own, so the
-// game pins the same); the component library at the range this framework works with.
+// The framework is depended on at this release's range unless a spec is given (a checkout passes file:, a project that
+// pins a commit passes its own, so the game pins the same); the component library at the range this framework needs.
 
 const SCAFFOLD = fileURLToPath(new URL('../scaffold', import.meta.url));
 const OWN_PACKAGE = fileURLToPath(new URL('../package.json', import.meta.url));
-const FRAMEWORK = 'github:fatlard1993/web-game-framework';
 const FILLED = [
 	'package.json',
 	'README.md',
@@ -71,8 +70,9 @@ export const packageName = folder =>
 		.replace(/[^a-z0-9._-]+/g, '-')
 		.replace(/^[-.]+|[-.]+$/g, '') || 'game';
 
-const vbcRange = async () =>
-	JSON.parse(await readFile(OWN_PACKAGE, 'utf8')).peerDependencies['@vanilla-bean/components'];
+const ownPackage = async () => JSON.parse(await readFile(OWN_PACKAGE, 'utf8'));
+const vbcRange = async () => (await ownPackage()).peerDependencies['@vanilla-bean/components'];
+const frameworkRange = async () => `^${(await ownPackage()).version}`;
 
 /**
  * Copy the scaffold into a folder and fill in its placeholders. The folder is made if it's missing, and refused if
@@ -83,11 +83,11 @@ const vbcRange = async () =>
  * @param {string} [options.title] - What the game is called where people see it; the package name by default
  * @param {string} [options.description] - A sentence or two saying what the game is, for its manifest and README
  * @param {string} [options.color] - Its theme color; one made from its name by default
- * @param {string} [options.framework] - The framework's dependency spec; GitHub's main branch by default
+ * @param {string} [options.framework] - The framework's dependency spec; this release's range by default
  * @param {string} [options.vbc] - The component library's dependency spec; the framework's own range by default
  * @returns {Promise<{ folder: string, name: string }>} Where it went, and what it's called
  */
-export const newGame = async (folder, { name, title, description, color, framework = FRAMEWORK, vbc } = {}) => {
+export const newGame = async (folder, { name, title, description, color, framework, vbc } = {}) => {
 	const target = resolve(folder);
 	const packageTitle = name || packageName(target);
 
@@ -103,7 +103,7 @@ export const newGame = async (folder, { name, title, description, color, framewo
 		title: String(title ?? '').trim() || packageTitle,
 		description: String(description ?? '').trim() || DESCRIPTION,
 		color: String(color ?? '').trim() || colorFor(packageTitle),
-		framework,
+		framework: framework ?? (await frameworkRange()),
 		vbc: vbc ?? (await vbcRange()),
 	};
 

@@ -1,6 +1,6 @@
 # Getting Started
 
-This guide walks you through building your first multiplayer web game with @fatlard1993/web-game-framework. The framework is designed for incremental adoption - start simple and add complexity as needed.
+This guide walks you through building your first multiplayer web game with @vanilla-bean/web-game-framework. The framework is designed for incremental adoption - start simple and add complexity as needed.
 
 ## Table of Contents
 
@@ -17,10 +17,10 @@ This guide walks you through building your first multiplayer web game with @fatl
 
 ```bash
 # Using Bun (recommended)
-bun add @fatlard1993/web-game-framework
+bun add @vanilla-bean/web-game-framework
 
 # Using npm
-npm install @fatlard1993/web-game-framework
+npm install @vanilla-bean/web-game-framework
 ```
 
 ## Your First Server
@@ -28,7 +28,7 @@ npm install @fatlard1993/web-game-framework
 Create a minimal multiplayer server (`server.js`):
 
 ```js
-import { Server } from '@fatlard1993/web-game-framework';
+import { Server } from '@vanilla-bean/web-game-framework';
 
 const server = await new Server({ port: 3000 }).ready;
 
@@ -73,7 +73,7 @@ const server = new Server({
 A game's state, what players can do with it, and what each page is shown (`MyGame.js`):
 
 ```js
-import { Game, refuse } from '@fatlard1993/web-game-framework';
+import { Game, refuse } from '@vanilla-bean/web-game-framework';
 
 export default class MyGame extends Game {
 	// Raise it when `state` changes shape, with a migration to bring old saves up to date
@@ -112,7 +112,7 @@ export default class MyGame extends Game {
 Update `server.js`:
 
 ```js
-import { Server, basicGameRoutes } from '@fatlard1993/web-game-framework';
+import { Server, basicGameRoutes } from '@vanilla-bean/web-game-framework';
 import MyGame from './MyGame.js';
 
 const routes = basicGameRoutes();
@@ -138,7 +138,7 @@ new Server({
 The page opens the game and acts in it (`client.js`):
 
 ```js
-import { act, createGame, enterGame, joinGame } from '@fatlard1993/web-game-framework/client';
+import { act, createGame, enterGame, joinGame } from '@vanilla-bean/web-game-framework/client';
 
 // Make a game and join it (joining keeps this player's secret in the browser)
 const { body: game } = await createGame({ body: { name: 'Everyone' } });
@@ -200,7 +200,7 @@ this.events.defineEvent('player:move', {
 **Middleware:**
 
 ```js
-import { createValidationMiddleware } from '@fatlard1993/web-game-framework/client';
+import { createValidationMiddleware } from '@vanilla-bean/web-game-framework/client';
 
 router.use(
 	createValidationMiddleware({
@@ -224,7 +224,7 @@ router.on('player:*', (data, context) => {
 Add automatic save/load with the Database module. Update `MyGame.js`:
 
 ```js
-import { Game } from '@fatlard1993/web-game-framework';
+import { Game } from '@vanilla-bean/web-game-framework';
 
 export default class MyGame extends Game {
 	constructor(options) {
@@ -292,7 +292,7 @@ export default class MyGame extends Game {
 Update `server.js` to add database:
 
 ```js
-import { Server, Game, Database } from '@fatlard1993/web-game-framework';
+import { Server, Game, Database } from '@vanilla-bean/web-game-framework';
 import MyGame from './MyGame.js';
 
 // Initialize database
@@ -361,7 +361,7 @@ mkdir -p data
 The framework's lobby is imported and given options; a lobby of a shape of its own is built on `watchGames` and `joinAndPlay` from the client rather than by copying these views:
 
 ```js
-import { Hub, Join, Create } from '@fatlard1993/web-game-framework/ui/GameRoom';
+import { Hub, Join, Create } from '@vanilla-bean/web-game-framework/ui/GameRoom';
 
 // Hub shows list of games
 new Hub({

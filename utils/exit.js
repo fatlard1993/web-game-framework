@@ -4,7 +4,7 @@
  * @example
  * ```js
  * // In your server entry point:
- * import '@fatlard1993/web-game-framework/utils/exit';
+ * import '@vanilla-bean/web-game-framework/utils/exit';
  * ```
  */
 import { handleExit } from '@vanilla-bean/components/app';

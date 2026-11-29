@@ -26,19 +26,29 @@ test("an old game is brought up to the scaffold's ways once, and running it agai
 	await writeFile(join(folder, 'data/games.json'), '{}');
 	await writeFile(join(folder, 'server.js'), '');
 	await writeFile(join(folder, 'CLAUDE.md'), '# old\n\nNotes.\n');
+	await writeFile(join(folder, 'Game.js'), "import { Game } from '@fatlard1993/web-game-framework';\n");
+	await mkdir(join(folder, 'node_modules/x'), { recursive: true });
+	await writeFile(join(folder, 'node_modules/x/a.js'), "import '@fatlard1993/web-game-framework';\n");
 	await writeFile(
 		join(folder, 'package.json'),
 		JSON.stringify({
 			name: 'old',
 			scripts: { dev: 'NODE_ENV=development bun --hot server.js' },
-			dependencies: { '@vanilla-bean/components': '^7.0.2' },
+			dependencies: {
+				'@fatlard1993/web-game-framework': 'github:fatlard1993/web-game-framework#b640ec9',
+				'@vanilla-bean/components': '^7.0.2',
+			},
 		}),
 	);
 
 	const done = await upgradeGame(folder);
 	const pkg = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8'));
 
-	expect(done).toHaveLength(4);
+	expect(done).toHaveLength(6);
+	expect(await readFile(join(folder, 'Game.js'), 'utf8')).toContain('@vanilla-bean/web-game-framework');
+	expect(await readFile(join(folder, 'node_modules/x/a.js'), 'utf8')).toContain('@fatlard1993/web-game-framework');
+	expect(pkg.dependencies['@fatlard1993/web-game-framework']).toBeUndefined();
+	expect(pkg.dependencies['@vanilla-bean/web-game-framework']).toMatch(/^\^0\./);
 	expect(await readFile(join(folder, 'CLAUDE.md'), 'utf8')).toContain('GAME_RULES.md');
 	expect(pkg.webGame).toEqual({ title: 'old', entry: 'server.js', portVia: 'env', database: 'data/games.json' });
 	expect(pkg.scripts.dev).toBe('NODE_ENV=development bun --watch server.js');

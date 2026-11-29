@@ -6,7 +6,7 @@ import { customAlphabet } from 'nanoid';
  * Generates 5-character IDs like: "aB3xY", "Kp9Wq"
  * @example
  * ```js
- * import { simpleId } from '@fatlard1993/web-game-framework/utils';
+ * import { simpleId } from '@vanilla-bean/web-game-framework/utils';
  * const id = simpleId(); // "aB3xY"
  * ```
  */

@@ -1,6 +1,6 @@
 # {{name}}
 
-A web game on `@fatlard1993/web-game-framework` and `@vanilla-bean/components`. One Bun server (`server.js`) serves the page and holds every game's state; each player's page draws that state and sends what its player does. Anyone with the address can open the lobby, make a game, and join one from their phone.
+A web game on `@vanilla-bean/web-game-framework` and `@vanilla-bean/components`. One Bun server (`server.js`) serves the page and holds every game's state; each player's page draws that state and sends what its player does. Anyone with the address can open the lobby, make a game, and join one from their phone.
 
 ## Running it
 
@@ -22,9 +22,9 @@ A web game on `@fatlard1993/web-game-framework` and `@vanilla-bean/components`. 
 
 How a game on the framework is written, its kits and what makes a game feel good, kept as current as the framework itself:
 
-@node_modules/@fatlard1993/web-game-framework/GAME_RULES.md
+@node_modules/@vanilla-bean/web-game-framework/GAME_RULES.md
 
-Read the docs before building anything the framework or the component library might already do: `node_modules/@fatlard1993/web-game-framework/README.md`; `node_modules/@vanilla-bean/components/README.md`, where every component's folder holds a `<Name>.lld.md` stating what it does and why, and `app/README.md` for the server helpers.
+Read the docs before building anything the framework or the component library might already do: `node_modules/@vanilla-bean/web-game-framework/README.md`; `node_modules/@vanilla-bean/components/README.md`, where every component's folder holds a `<Name>.lld.md` stating what it does and why, and `app/README.md` for the server helpers.
 
 ## This game's own
 
