@@ -77,3 +77,14 @@ test("a new game's title is changed everywhere it shows", async () => {
 	expect((await readFile(join(folder, 'README.md'), 'utf8')).startsWith('# Mic & Drop\n')).toBe(true);
 	expect(JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')).webGame.title).toBe('Mic & Drop');
 });
+
+test('a game of another shape (server/index.js) is left to say its own webGame', async () => {
+	const folder = await scratch();
+
+	await mkdir(join(folder, 'server'));
+	await writeFile(join(folder, 'server/index.js'), '');
+	await writeFile(join(folder, 'package.json'), JSON.stringify({ name: 'house', dependencies: {} }));
+	await upgradeGame(folder);
+
+	expect(JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')).webGame).toBeUndefined();
+});

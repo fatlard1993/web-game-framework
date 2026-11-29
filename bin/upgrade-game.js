@@ -92,10 +92,11 @@ export const upgradeGame = async folder => {
 		);
 		done.push(`it depends on ${NAME} at ^${own.version}`);
 	}
-	if (!pkg.webGame) {
+	// Only a game shaped as the scaffold makes one (server.js, its port from PORT): another shape says its own
+	if (!pkg.webGame && existsSync(join(root, 'server.js'))) {
 		pkg.webGame = {
 			title: await titleOf(root, pkg),
-			entry: existsSync(join(root, 'server.js')) ? 'server.js' : (pkg.main ?? 'server.js'),
+			entry: 'server.js',
 			portVia: 'env',
 			...(existsSync(join(root, 'data/games.json')) && { database: 'data/games.json' }),
 		};
