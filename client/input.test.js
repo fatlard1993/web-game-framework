@@ -67,3 +67,20 @@ test('an on-screen button holds its control while pressed, and lets it go howeve
 	button.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 }));
 	expect(input.held('left')).toBe(false);
 });
+
+test('the controls hear nothing while a dialog is open, nor just after one closes, nor while typing', async () => {
+	const { inputBlocked } = await import('./input.js');
+	const dialog = document.createElement('dialog');
+
+	document.body.append(dialog);
+	dialog.setAttribute('open', '');
+	expect(inputBlocked()).toBe(true);
+
+	dialog.removeAttribute('open');
+	dialog.dispatchEvent(new Event('close'));
+	expect(inputBlocked()).toBe(true);
+	await Bun.sleep(200);
+	expect(inputBlocked()).toBe(false);
+	expect(inputBlocked({ target: document.createElement('input') })).toBe(true);
+	dialog.remove();
+});

@@ -14,11 +14,33 @@ const KEYS = {
 export const isTouch = () =>
 	typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
 
-// Something else has the keyboard: a dialog open, or a field being typed in
-const elsewhere = event =>
+// How long after a dialog closes the press or key that closed it still belongs to it
+const CLOSED_GRACE_MS = 150;
+let dialogClosedAt = 0;
+
+if (typeof document !== 'undefined')
+	document.addEventListener(
+		'close',
+		event => {
+			if (event.target?.tagName === 'DIALOG') dialogClosedAt = Date.now();
+		},
+		true,
+	);
+
+/**
+ * Whether the game's controls should hear nothing now: a dialog is open or has only just closed (the press that closed
+ * it isn't a move), or a field is being typed in. createInput asks it; a game drawn by another engine (Phaser, a canvas
+ * of its own) asks it before acting on a press or key.
+ * @param {Event} [event] - The press or key, to tell whether it's typing
+ * @returns {boolean} Whether to ignore it
+ */
+export const inputBlocked = event =>
 	Boolean(document.querySelector('dialog[open]')) ||
+	Date.now() - dialogClosedAt < CLOSED_GRACE_MS ||
 	['INPUT', 'TEXTAREA', 'SELECT'].includes(event?.target?.tagName) ||
-	event?.target?.isContentEditable;
+	Boolean(event?.target?.isContentEditable);
+
+const elsewhere = inputBlocked;
 
 /**
  * The controls for one game view. `keys` names each control and the keys that hold it (the defaults: up, down, left,

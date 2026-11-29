@@ -5,7 +5,7 @@ export { default as socket, onMessage, announce } from './socket.js';
 export { act } from './actions.js';
 export { default as enterGame } from './enterGame.js';
 export { joinAndPlay } from './join.js';
-export { createInput, isTouch } from './input.js';
+export { createInput, isTouch, inputBlocked } from './input.js';
 export { createSound } from './sound.js';
 export { joinUrl } from './joinUrl.js';
 export { seatOf, keepSeat, forgetSeat, lastName, keepName } from './secrets.js';
