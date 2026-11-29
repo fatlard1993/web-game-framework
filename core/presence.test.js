@@ -80,3 +80,32 @@ test('a page announced to watch is counted to its game, and moving to another ga
 	Server.prototype._onPage.call(server, page, { gameId: other.id, watch: true });
 	expect([game.watchers, other.watchers]).toEqual([0, 1]);
 });
+
+test('a page can watch several games at once: each counts it, sends it its view, and is told of its changes', () => {
+	const { game } = quietGame();
+	const { game: other } = quietGame();
+	const viewed = [];
+	const page = { data: {}, send() {} };
+	const server = {
+		games: { [game.id]: game, [other.id]: other },
+		clients: { page },
+		_sendView: (socket, shown) => viewed.push(shown.id),
+		_countWatchers: Server.prototype._countWatchers,
+		_onWatchingMany: Server.prototype._onWatchingMany,
+	};
+
+	Server.prototype._onPage.call(server, page, { watch: true, gameIds: [game.id, other.id, 'nope'] });
+
+	expect([game.watchers, other.watchers]).toEqual([1, 1]);
+	expect(viewed).toEqual([game.id, other.id]);
+
+	Server.prototype._onPage.call(server, page, { watch: true, gameIds: [other.id] });
+	expect([game.watchers, other.watchers]).toEqual([0, 1]);
+
+	const sent = [];
+
+	page.send = data => sent.push(JSON.parse(data).update);
+	Server.prototype.gameBroadcast.call(server, other.id, { update: 'boom' });
+	Server.prototype.gameBroadcast.call(server, game.id, { update: 'elsewhere' });
+	expect(sent).toEqual(['boom']);
+});

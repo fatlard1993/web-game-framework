@@ -68,6 +68,16 @@ const ownBuild = (build, statics) => {
 	};
 };
 
+// The games a page watches, from what it announced: none for a player's page
+const watchedBy = presence => {
+	if (presence?.playerId !== null) return [];
+
+	return presence.gameIds ? [...presence.gameIds] : [presence.gameId];
+};
+
+// Whether a page is open on a game: playing it, watching it, or watching it among others
+const isOn = (presence, gameId) => presence?.gameId === gameId || Boolean(presence?.gameIds?.has(gameId));
+
 export default class Server {
 	/** How long a closed page's player stays here, for a reload to come back within */
 	static LEFT_AFTER_MS = 5000;
@@ -188,7 +198,7 @@ export default class Server {
 					const clientId = socket.data.clientId;
 					delete this.clients[clientId];
 					this._leftPage(socket.data.presence);
-					if (socket.data.presence?.playerId === null) this._countWatchers(socket.data.presence.gameId);
+					for (const watched of watchedBy(socket.data.presence)) this._countWatchers(watched);
 					this.logger.info('WebSocket closed', {
 						clientId,
 						code,
@@ -253,9 +263,13 @@ export default class Server {
 	 * A page's announcement of the game it's open on: as a player (with that player's secret, if they have one), or to
 	 * watch. That player is here, and the page is sent its view of the game at once.
 	 * @param {object} socket - The page's socket
-	 * @param {{ gameId: string, playerId?: string, secret?: string, watch?: boolean }} presence - Which game and player
+	 * A page can watch several games at once, naming them in `gameIds` (a TV showing every table).
+	 * @param {{ gameId: string, gameIds?: string[], playerId?: string, secret?: string, watch?: boolean }} presence -
+	 *   Which game (or games) and player
 	 */
-	_onPage(socket, { gameId, playerId, secret, watch }) {
+	_onPage(socket, { gameId, gameIds, playerId, secret, watch }) {
+		if (watch && Array.isArray(gameIds)) return this._onWatchingMany(socket, gameIds);
+
 		const game = typeof gameId === 'string' ? this.games[gameId] : undefined;
 
 		if (!game) return;
@@ -272,9 +286,26 @@ export default class Server {
 			socket.data.presence = { gameId, playerId };
 			game.setOnline?.(playerId, true);
 		}
-		if (before?.playerId === null && before.gameId !== gameId) this._countWatchers(before.gameId);
+		for (const left of watchedBy(before)) if (left !== gameId) this._countWatchers(left);
 		if (watch) this._countWatchers(gameId);
 		if (game.viewFor) this._sendView(socket, game, { first: true });
+	}
+
+	/**
+	 * A page watching several games: each counts it as a watcher and sends it its view
+	 * @param {object} socket - The page's socket
+	 * @param {string[]} gameIds - The games
+	 */
+	_onWatchingMany(socket, gameIds) {
+		const before = socket.data.presence;
+		const games = gameIds.filter(id => typeof id === 'string' && this.games[id]);
+
+		socket.data.presence = { gameId: games[0] ?? null, gameIds: new Set(games), playerId: null };
+		for (const left of watchedBy(before)) if (!socket.data.presence.gameIds.has(left)) this._countWatchers(left);
+		for (const id of games) {
+			this._countWatchers(id);
+			if (this.games[id].viewFor) this._sendView(socket, this.games[id], { first: true });
+		}
 	}
 
 	/**
@@ -282,9 +313,7 @@ export default class Server {
 	 * @param {string} gameId - The game's
 	 */
 	_countWatchers(gameId) {
-		const count = Object.values(this.clients).filter(
-			socket => socket.data.presence?.gameId === gameId && socket.data.presence.playerId === null,
-		).length;
+		const count = Object.values(this.clients).filter(socket => watchedBy(socket.data.presence).includes(gameId)).length;
 
 		this.games[gameId]?.setWatchers?.(count);
 	}
@@ -317,8 +346,7 @@ export default class Server {
 	 * @param {object} game - The game
 	 */
 	publish(game) {
-		for (const socket of Object.values(this.clients))
-			if (socket.data.presence?.gameId === game.id) this._sendView(socket, game);
+		for (const socket of Object.values(this.clients)) if (isOn(socket.data.presence, game.id)) this._sendView(socket, game);
 	}
 
 	/**
@@ -333,7 +361,7 @@ export default class Server {
 		for (const socket of Object.values(this.clients)) {
 			const at = socket.data.presence?.gameId;
 
-			if (!at || at === gameId) socket.send(serialized);
+			if (!at || isOn(socket.data.presence, gameId)) socket.send(serialized);
 		}
 	}
 
