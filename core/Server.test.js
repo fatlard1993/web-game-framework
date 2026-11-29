@@ -374,3 +374,39 @@ describe('Server games that fail to construct', () => {
 		]);
 	});
 });
+
+test("the build the server serves is its index.html's time and size, and null with none", async () => {
+	const { mkdtemp, writeFile, rm } = await import('fs/promises');
+	const { tmpdir } = await import('os');
+	const { join } = await import('path');
+	const dir = await mkdtemp(join(tmpdir(), 'wgf-build-'));
+	const server = { buildDir: dir };
+
+	expect(Server.prototype.buildVersion.call(server)).toBe(null);
+	await writeFile(join(dir, 'index.html'), '<html></html>');
+	expect(Server.prototype.buildVersion.call(server)).toMatch(/^\d+-13$/);
+	await rm(dir, { recursive: true, force: true });
+});
+
+test("every game's console lists its games, inspects one and says its stats, and passes anything else to the game", () => {
+	const said = [];
+	const log = console.log;
+	const game = { id: 'g1', name: 'Room', players: new Map([['p', {}]]), online: new Set(), toSaveState: () => ({ id: 'g1' }) };
+	const server = { games: { g1: game }, statusReport: () => ({ games: 1 }) };
+	const own = [];
+
+	console.log = (...args) => said.push(args);
+	try {
+		Server.prototype.command.call(server, 'games');
+		Server.prototype.command.call(server, 'inspect g1');
+		Server.prototype.command.call(server, 'stats');
+		Server.prototype.command.call(server, 'spawn alien', (line, at) => own.push([line, at === server]));
+	} finally {
+		console.log = log;
+	}
+
+	expect(said[0][0]).toEqual([{ id: 'g1', name: 'Room', players: 1, here: 0, watchers: 0 }]);
+	expect(said[1][0]).toContain('"id": "g1"');
+	expect(said[2][0]).toEqual({ games: 1 });
+	expect(own).toEqual([['spawn alien', true]]);
+});

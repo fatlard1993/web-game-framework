@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync } from 'fs';
+import { copyFileSync, existsSync, mkdirSync, statSync } from 'fs';
 import os from 'os';
 import path from 'path';
 
@@ -14,6 +14,8 @@ import Database from './Database.js';
 
 // Where every game says how it's doing, the same on each so one watcher reads them all
 export const STATUS_PATH = '/.well-known/web-game';
+// Which build of its page the server serves, so a page left open can tell a newer one went up (client stayFresh)
+export const BUILD_PATH = '/.well-known/web-game-build';
 
 /**
  * Minimal WebSocket server for multiplayer games, on the server kit's `serve` (from `@vanilla-bean/components/app`)
@@ -120,6 +122,8 @@ export default class Server {
 		this.requestedPort = port;
 		// Built-in files (the client's build) for what the router leaves: true for client/build, or serveStatic's options
 		({ build, statics: this.statics } = ownBuild(build, statics === true ? {} : statics));
+		// Where the page it serves is built: the build's own folder (a working copy's GAME_BUILD among them)
+		this.buildDir = this.statics?.root ?? build?.outdir ?? 'client/build';
 		this.status = status;
 		this.watchPath = watch;
 
@@ -510,6 +514,52 @@ export default class Server {
 	}
 
 	/**
+	 * A line typed into the dev server's terminal: the commands every game has, else the game's own
+	 * @param {string} line - What was typed
+	 * @param {Function} [own] - The game's own commands: (command, server) => anything
+	 * @returns {*} What the game's own command returned
+	 */
+	command(line, own) {
+		const [name, ...rest] = line.trim().split(/\s+/);
+		const log = (...said) => console.log(...said); // eslint-disable-line no-console
+
+		if (name === 'games')
+			return log(
+				Object.values(this.games).map(game => ({
+					id: game.id,
+					name: game.name,
+					players: game.players?.size ?? 0,
+					here: game.online?.size ?? 0,
+					watchers: game.watchers ?? 0,
+				})),
+			);
+		if (name === 'stats') return log(this.statusReport());
+		if (name === 'inspect') {
+			const game = this.games[rest[0]];
+
+			return log(game ? JSON.stringify(game.toSaveState(), null, 2) : `No game ${rest[0] ?? ''}: try games`);
+		}
+		if (own && name !== 'help') return own(line, this);
+
+		return log('Commands: b (build), stop, games, inspect <id>, stats');
+	}
+
+	/**
+	 * Which build of the page this server serves: its index.html's time and size, read each time it's asked, so a build
+	 * made while the server runs is seen without a restart. null with no build.
+	 * @returns {string|null} The build's version
+	 */
+	buildVersion() {
+		try {
+			const { mtimeMs, size } = statSync(path.join(this.buildDir, 'index.html'));
+
+			return `${Math.round(mtimeMs)}-${size}`;
+		} catch {
+			return null;
+		}
+	}
+
+	/**
 	 * Start periodic health monitoring
 	 * Logs system stats every 5 minutes
 	 */
@@ -556,6 +606,7 @@ export default class Server {
 			}
 
 			if (pathname === STATUS_PATH && request.method === 'GET') return Response.json(this.statusReport());
+			if (pathname === BUILD_PATH && request.method === 'GET') return Response.json({ build: this.buildVersion() });
 			if (pathname === '/join-url' && request.method === 'GET') return Response.json({ url: this.lanUrl() });
 
 			return this.gamesLoaded.then(async () => {
