@@ -82,4 +82,35 @@ describe('ExitDialog', () => {
 		expect(window.location.hash).toBe('#/play/g1');
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
+
+	test("Cancel is the dialog's cancel, so a danger dialog doesn't draw it red", async () => {
+		await open({ intent: 'danger' });
+
+		expect(screen.getByRole('button', { name: 'Cancel' }).dataset.action).toBe('cancel');
+	});
+
+	test('beforeExit returning false keeps the player in', async () => {
+		respond(200, {});
+		await open({ beforeExit: () => false });
+
+		await userEvent.click(screen.getByRole('button', { name: 'Exit' }));
+
+		expect(fetchSpy).not.toHaveBeenCalled();
+		expect(window.location.hash).toBe('#/play/g1');
+	});
+
+	test('given endLabel, a button ends the game for everyone and goes to the hub', async () => {
+		respond(200, {});
+		await open({ endLabel: 'End it for everyone' });
+
+		expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+			'Cancel',
+			'End it for everyone',
+			'Exit',
+		]);
+		await userEvent.click(screen.getByRole('button', { name: 'End it for everyone' }));
+
+		await waitFor(() => expect(window.location.hash).toBe('#/hub'));
+		expect(fetchSpy.mock.calls[0][1].method).toBe('DELETE');
+	});
 });
