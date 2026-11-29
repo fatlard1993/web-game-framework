@@ -388,7 +388,7 @@ test("the build the server serves is its index.html's time and size, and null wi
 	await rm(dir, { recursive: true, force: true });
 });
 
-test("every game's console lists its games, inspects one and says its stats, and passes anything else to the game", () => {
+test("every game's console lists its games, inspects one and says its stats, and a game's own commands come first", () => {
 	const said = [];
 	const log = console.log;
 	const game = {
@@ -401,12 +401,13 @@ test("every game's console lists its games, inspects one and says its stats, and
 	const server = { games: { g1: game }, statusReport: () => ({ games: 1 }) };
 	const own = [];
 
+	server.defaultCommand = Server.prototype.defaultCommand;
 	console.log = (...args) => said.push(args);
 	try {
 		Server.prototype.command.call(server, 'games');
 		Server.prototype.command.call(server, 'inspect g1');
 		Server.prototype.command.call(server, 'stats');
-		Server.prototype.command.call(server, 'spawn alien', (line, at) => own.push([line, at === server]));
+		Server.prototype.command.call(server, 'games', (line, at) => own.push([line, at === server]));
 	} finally {
 		console.log = log;
 	}
@@ -414,7 +415,8 @@ test("every game's console lists its games, inspects one and says its stats, and
 	expect(said[0][0]).toEqual([{ id: 'g1', name: 'Room', players: 1, here: 0, watchers: 0 }]);
 	expect(said[1][0]).toContain('"id": "g1"');
 	expect(said[2][0]).toEqual({ games: 1 });
-	expect(own).toEqual([['spawn alien', true]]);
+	expect(said).toHaveLength(3);
+	expect(own).toEqual([['games', true]]);
 });
 
 test('a server with table: true keeps one open table in being and names it at /table', async () => {

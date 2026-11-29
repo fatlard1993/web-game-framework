@@ -96,7 +96,7 @@ export default class Server {
 	 * @param {object} [options.build] - Client build options for development's watch (buildClient's; its defaults if
 	 *   omitted)
 	 * @param {Function} [options.devConsole] - (command, server) => anything, for a line typed into the dev server's
-	 *   terminal that isn't `b`, `stop` or one of every game's own (`games`, `inspect <id>`, `stats`, `help`)
+	 *   terminal that isn't `b` or `stop`; without one, every game's own (`games`, `inspect <id>`, `stats`) answer
 	 * @param {Function} [options.status] - (server) => [{ label, value }]: the game's own numbers worth watching from
 	 *   outside, added to what /.well-known/web-game says of every game
 	 * @param {string|false} [options.watch] - The path of the screen that watches a room (default paths.watch), or false
@@ -563,17 +563,27 @@ export default class Server {
 	}
 
 	/**
-	 * A line typed into the dev server's terminal: the commands every game has, else the game's own
+	 * A line typed into the dev server's terminal: the game's own commands when it has them (which can fall back to
+	 * these with server.defaultCommand(line)), else the commands every game has
 	 * @param {string} line - What was typed
 	 * @param {Function} [own] - The game's own commands: (command, server) => anything
-	 * @returns {*} What the game's own command returned
+	 * @returns {*} What the command returned
 	 */
 	command(line, own) {
+		return own ? own(line, this) : this.defaultCommand(line);
+	}
+
+	/**
+	 * The commands every game has: games, inspect <id>, stats, and help for the rest
+	 * @param {string} line - What was typed
+	 * @returns {boolean} Whether it was one of them
+	 */
+	defaultCommand(line) {
 		const [name, ...rest] = line.trim().split(/\s+/);
 		const log = (...said) => console.log(...said); // eslint-disable-line no-console
 
-		if (name === 'games')
-			return log(
+		if (name === 'games') {
+			log(
 				Object.values(this.games).map(game => ({
 					id: game.id,
 					name: game.name,
@@ -582,15 +592,24 @@ export default class Server {
 					watchers: game.watchers ?? 0,
 				})),
 			);
-		if (name === 'stats') return log(this.statusReport());
+
+			return true;
+		}
+		if (name === 'stats') {
+			log(this.statusReport());
+
+			return true;
+		}
 		if (name === 'inspect') {
 			const game = this.games[rest[0]];
 
-			return log(game ? JSON.stringify(game.toSaveState(), null, 2) : `No game ${rest[0] ?? ''}: try games`);
-		}
-		if (own && name !== 'help') return own(line, this);
+			log(game ? JSON.stringify(game.toSaveState(), null, 2) : `No game ${rest[0] ?? ''}: try games`);
 
-		return log('Commands: b (build), stop, games, inspect <id>, stats');
+			return true;
+		}
+		log('Commands: b (build), stop, games, inspect <id>, stats');
+
+		return name === 'help';
 	}
 
 	/**
