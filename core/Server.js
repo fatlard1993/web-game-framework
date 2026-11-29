@@ -299,7 +299,11 @@ export default class Server {
 		}
 		for (const left of watchedBy(before)) if (left !== gameId) this._countWatchers(left);
 		if (watch) this._countWatchers(gameId);
-		if (game.viewFor) this._sendView(socket, game, { first: true });
+		// The first view is for a page arriving (or back on a new connection); a page saying again where it is, as it
+		// does now and then, gets an ordinary one
+		const again = before?.gameId === gameId && before.playerId === socket.data.presence.playerId;
+
+		if (game.viewFor) this._sendView(socket, game, { first: !again });
 	}
 
 	/**

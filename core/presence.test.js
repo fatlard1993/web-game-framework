@@ -109,3 +109,23 @@ test('a page can watch several games at once: each counts it, sends it its view,
 	Server.prototype.gameBroadcast.call(server, game.id, { update: 'elsewhere' });
 	expect(sent).toEqual(['boom']);
 });
+
+test("a page's first view comes as it arrives; saying again where it is, as it does now and then, gets an ordinary one", () => {
+	const { game } = quietGame();
+	const { id } = game.addPlayer('Ada');
+	const firsts = [];
+	const page = { data: {}, send() {} };
+	const server = {
+		games: { [game.id]: game },
+		clients: { page },
+		_sendView: (socket, shown, { first }) => firsts.push(first),
+	};
+
+	Server.prototype._onPage.call(server, page, { gameId: game.id, playerId: id, secret: game.secrets.get(id) });
+	Server.prototype._onPage.call(server, page, { gameId: game.id, playerId: id, secret: game.secrets.get(id) });
+
+	const back = { data: {}, send() {} };
+
+	Server.prototype._onPage.call(server, back, { gameId: game.id, playerId: id, secret: game.secrets.get(id) });
+	expect(firsts).toEqual([true, false, true]);
+});
