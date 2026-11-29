@@ -182,6 +182,7 @@ export default class Server {
 					const clientId = socket.data.clientId;
 					delete this.clients[clientId];
 					this._leftPage(socket.data.presence);
+					if (socket.data.presence?.playerId === null) this._countWatchers(socket.data.presence.gameId);
 					this.logger.info('WebSocket closed', {
 						clientId,
 						code,
@@ -252,6 +253,9 @@ export default class Server {
 		const game = typeof gameId === 'string' ? this.games[gameId] : undefined;
 
 		if (!game) return;
+
+		const before = socket.data.presence;
+
 		if (watch) socket.data.presence = { gameId, playerId: null };
 		else {
 			if (typeof playerId !== 'string' || !(game.isPlayersSecret?.(playerId, secret) ?? true)) {
@@ -262,7 +266,21 @@ export default class Server {
 			socket.data.presence = { gameId, playerId };
 			game.setOnline?.(playerId, true);
 		}
+		if (before?.playerId === null && before.gameId !== gameId) this._countWatchers(before.gameId);
+		if (watch) this._countWatchers(gameId);
 		if (game.viewFor) this._sendView(socket, game, { first: true });
+	}
+
+	/**
+	 * How many pages watch a game without playing, told to the game (Game.setWatchers)
+	 * @param {string} gameId - The game's
+	 */
+	_countWatchers(gameId) {
+		const count = Object.values(this.clients).filter(
+			socket => socket.data.presence?.gameId === gameId && socket.data.presence.playerId === null,
+		).length;
+
+		this.games[gameId]?.setWatchers?.(count);
 	}
 
 	/**

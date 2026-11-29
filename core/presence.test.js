@@ -62,3 +62,21 @@ test("a page's announcement makes its player here, and its last page closing mak
 		Server.LEFT_AFTER_MS = wait;
 	}
 });
+
+test('a page announced to watch is counted to its game, and moving to another game counts it there instead', () => {
+	const { game } = quietGame();
+	const { game: other } = quietGame();
+	const page = { data: {}, send() {} };
+	const server = {
+		games: { [game.id]: game, [other.id]: other },
+		clients: { page },
+		_sendView() {},
+		_countWatchers: Server.prototype._countWatchers,
+	};
+
+	Server.prototype._onPage.call(server, page, { gameId: game.id, watch: true });
+	expect(game.watchers).toBe(1);
+
+	Server.prototype._onPage.call(server, page, { gameId: other.id, watch: true });
+	expect([game.watchers, other.watchers]).toEqual([0, 1]);
+});

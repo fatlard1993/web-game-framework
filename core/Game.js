@@ -19,7 +19,8 @@ import consoleLogger from './consoleLogger.js';
  * - onPlayerAdded(player) - Called after player is added
  * - onPlayerRemoved(playerId) - Called after player is removed
  * - onPresence(playerId, online) - Called when a player's page opens on the game or the last one closes
- * - onDispose() - Called when the game is removed, after its loops (every) have stopped
+ * - onDispose() - Called when the game is removed, after its loops (every) and delays (after) have stopped
+ * - onWatchers(count) - Called when the number of pages watching the game changes (a TV showing it)
  * - createPlayer({ id, name }) - What a new player starts with, merged into them
  * - onPlayerRejoined(player) - Called when a player joins again with the id they had
  * - afterBroadcast(key, data) - Called after each broadcast has gone out
@@ -117,8 +118,12 @@ export default class Game {
 		if (saveState.players) {
 			saveState.players.forEach(player => {
 				this.players.set(player.id, player);
+				// A computer player has no page to open: it's always here
+				if (player.bot) this.online.add(player.id);
 			});
 		}
+		// How many pages watch the game without playing (a TV showing it): the Server counts them (setWatchers)
+		this.watchers = 0;
 		// Each player's secret, known to the server and to that player's own page alone (see join)
 		this.secrets = new Map(Object.entries(saveState.secrets ?? {}));
 
@@ -157,6 +162,7 @@ export default class Game {
 			name: this.name,
 			options: this.options,
 			players: [...this.players.values()].map(player => ({ ...player, online: this.online.has(player.id) })),
+			watchers: this.watchers,
 		};
 	}
 
@@ -226,13 +232,13 @@ export default class Game {
 	 * change; it happens by itself after each action.
 	 */
 	publish() {
+		if (this.disposed) return;
 		this.server?.publish?.(this);
 		this.save();
 	}
 
 	/**
 	 * A player's action, from their page (the Server ties it to the page's player; the message can't claim another):
-		if (this.disposed) return;
 	 * runs the game's `actions[name](player, data)` with `this` the game, then publishes. An action throws
 	 * refuse('why') to turn it down, which the player's page is told. What the action returns (an id it made, say) goes
 	 * back to the page as `result`.
@@ -305,14 +311,14 @@ export default class Game {
 	 * @param {object} data - Data to broadcast
 	 */
 	broadcast(key, data) {
+		// A game that's gone says nothing: a delay or a callback that outlived it has no one to tell
+		if (this.disposed) return;
+
 		// Validate data (hook)
 		if (!this.validateBroadcastData(key, data)) {
 			this.logger.error('Invalid broadcast data', { key, data });
 			return;
 		}
-
-		// A game that's gone says nothing: a delay or a callback that outlived it has no one to tell
-		if (this.disposed) return;
 
 		// Augment data (hook)
 		const augmentedData = this.augmentBroadcastData(key, data);
@@ -355,14 +361,20 @@ export default class Game {
 	/**
 	 * Add a player to the game
 	 * @param {string} name - Player name
+	 * @param {object} [options] - Options
+	 * @param {boolean} [options.bot] - A computer player: marked `bot: true`, always here (no page of its own to close),
+	 *   and left out of people()
 	 * @returns {object} The created player
 	 */
-	addPlayer(name) {
+	addPlayer(name, { bot = false } = {}) {
 		const id = this._generateId();
 
-		const made = { id, name };
+		const made = { id, name, ...(bot && { bot: true }) };
 		// Hook: createPlayer, for what each player starts with (a color, a seat, a score of zero)
-		const player = typeof this.createPlayer === 'function' ? { ...made, ...this.createPlayer(made), id } : made;
+		const player =
+			typeof this.createPlayer === 'function'
+				? { ...made, ...this.createPlayer(made), id, ...(bot && { bot: true }) }
+				: made;
 
 		this.players.set(id, player);
 		this.secrets.set(id, crypto.randomUUID());
@@ -379,18 +391,6 @@ export default class Game {
 		return player;
 	}
 
-	/**
-	 * Runs `tick` every `ms` for as long as the game exists: stopped when it's removed (dispose), so a deleted game's loop
-	 * doesn't run on. An error in one tick is logged and the loop carries on.
-	 * @param {number} ms - How often
-	 * @param {Function} tick - What runs
-	 * @returns {object} The timer, for stopping it sooner with clearInterval
-	 */
-	every(ms, tick) {
-		const timer = setInterval(() => {
-			try {
-				tick();
-			} catch (error) {
 	/**
 	 * Whether a player is a computer player (added with `{ bot: true }`)
 	 * @param {string} id - Player ID
@@ -443,6 +443,18 @@ export default class Game {
 		return timer;
 	}
 
+	/**
+	 * Runs `tick` every `ms` for as long as the game exists: stopped when it's removed (dispose), so a deleted game's loop
+	 * doesn't run on. An error in one tick is logged and the loop carries on.
+	 * @param {number} ms - How often
+	 * @param {Function} tick - What runs
+	 * @returns {object} The timer, for stopping it sooner with clearInterval
+	 */
+	every(ms, tick) {
+		const timer = setInterval(() => {
+			try {
+				tick();
+			} catch (error) {
 				this.logger.error('A game loop failed', { gameId: this.id, error: error.stack ?? error.message });
 			}
 		}, ms);
@@ -454,12 +466,15 @@ export default class Game {
 	}
 
 	/**
-	 * The game is going away (deleted, or replaced): its loops stop and a save still pending is dropped, so it can't
-	 * write the game back after it's gone. Calls the onDispose() hook, for anything else the game started.
+	 * The game is going away (deleted, or replaced): its loops and delays stop, a save still pending is dropped so it can't
+	 * write the game back after it's gone, and it broadcasts and publishes nothing more. Calls the onDispose() hook, for anything else the game started.
 	 */
 	dispose() {
+		this.disposed = true;
 		for (const timer of this._loops ?? []) clearInterval(timer);
 		this._loops?.clear();
+		for (const timer of this._delays ?? []) clearTimeout(timer);
+		this._delays?.clear();
 		clearTimeout(this._saveTimer);
 		this._saveTimer = null;
 		this.save = () => {};
@@ -470,16 +485,13 @@ export default class Game {
 	/**
 	 * Whether a player has a page open on the game: the Server says so as their page announces itself and when its last
 	 * connection closes. A player who closed the page stays a player (their place and score kept for when they're back)
-		this.disposed = true;
 	 * but is no longer here. Broadcasts `presence` ({ id, online }) on a change, and calls the onPresence(id, online)
 	 * hook, where a game takes a ship out of space or a hand off the table.
-		for (const timer of this._delays ?? []) clearTimeout(timer);
-		this._delays?.clear();
 	 * @param {string} id - Player ID
 	 * @param {boolean} online - Whether they're here
 	 */
 	setOnline(id, online) {
-		if (!this.players.has(id) || online === this.online.has(id)) return;
+		if (!this.players.has(id) || online === this.online.has(id) || this.isBot(id)) return;
 		if (online) this.online.add(id);
 		else this.online.delete(id);
 
