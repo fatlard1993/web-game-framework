@@ -352,26 +352,13 @@ mkdir -p data
 
 - `Database` provides JSON file persistence with lowdb
 - `toSaveState()` customizes what data is saved
-- `save()` is automatically called after `broadcast()` (debounced to 5 seconds)
+- `save()` is called after every broadcast and publish, writing within `Game.SAVE_WITHIN_MS` (2 seconds) however busy the game
 - Games are automatically loaded on server startup if database has saved state
 - `onReady` callback fires when database finishes loading
 
 ## Building a Lobby UI
 
-The framework includes reference UI components you can copy and customize. **These are templates, not production components.**
-
-### Option 1: Copy Components (Recommended)
-
-```bash
-# Copy UI components to your project
-cp -r node_modules/@fatlard1993/web-game-framework/ui ./client/ui
-
-# Now customize them for your game
-```
-
-### Option 2: Import Directly (Quick Start)
-
-For quick prototyping, you can import directly:
+The framework's lobby is imported and given options; a lobby of a shape of its own is built on `watchGames` and `joinAndPlay` from the client rather than by copying these views:
 
 ```js
 import { Hub, Join, Create } from '@fatlard1993/web-game-framework/ui/GameRoom';

@@ -1,16 +1,14 @@
 # UI Components (Optional)
 
-**Status**: Reference implementation - customize for your game
-
-These components provide a starting point for game lobby UI. They're heavily opinionated and depend on:
+The lobby and the pieces of a game's screens, imported and given options. They depend on:
 
 - `@vanilla-bean/components` for UI primitives
 - Client-side routing (hash-based)
 - Specific API structure
 
-## Philosophy
+## The lobby's logic, apart from its drawing
 
-Rather than trying to be a universal UI kit, these components serve as **templates** you should copy and customize for your game. The framework intentionally doesn't include pre-built UI because every game's needs differ.
+The list of games, its live updates, this browser's seat in each and a load that failed are `watchGames` from `@fatlard1993/web-game-framework/client`, and joining is `joinAndPlay`: a game whose lobby is a shape of its own builds it on those rather than copying these views. `GameTiles` and `Hub` are two drawings of it.
 
 ## What's Included
 
@@ -26,28 +24,19 @@ Rather than trying to be a universal UI kit, these components serve as **templat
 
 ### GameRoom Components
 
-- [Hub.js](GameRoom/Hub.js) - Game list/lobby
-- [Join.js](GameRoom/Join.js) - Join existing game
+- [GameTiles.js](GameRoom/GameTiles.js) - The games as tiles, picture first: play or join with no form, watch, a bin pressed twice, and `tile(game)` for a game's own content
+- [Hub.js](GameRoom/Hub.js) - Game list/lobby; `tiles: true` draws GameTiles
+- [Join.js](GameRoom/Join.js) - Join existing game; `quick: true` joins with no form
 - [Create.js](GameRoom/Create.js) - Create new game
-- [ExitDialog.js](GameRoom/ExitDialog.js) - Leaving a game, for a play view's toolbar
+- [ExitDialog.js](GameRoom/ExitDialog.js) - Leaving a game, for a play view's toolbar; `beforeExit` can keep the player in, `endLabel` adds ending it for everyone
 
 ## Usage Patterns
 
-### Option 1: Copy & Customize (Recommended)
-
-```bash
-# Copy these as templates into your game
-cp -r node_modules/@fatlard1993/web-game-framework/ui my-game/client/ui
-# Then customize for your needs
-```
-
-### Option 2: Import Directly (Simple games only)
-
 ```js
-import { Hub, Join, Create } from '@fatlard1993/web-game-framework/ui/GameRoom';
+import { Hub, Join, Create, GameTiles } from '@fatlard1993/web-game-framework/ui/GameRoom';
 ```
 
-**Note**: Direct imports assume you have:
+They assume you have:
 
 - `@vanilla-bean/components` installed
 - API routes matching the expected structure
@@ -63,6 +52,7 @@ GET  /games/:id       # Get game details
 POST /games           # Create new game
 POST /games/:id/join  # Join game
 POST /games/:gameId/:playerId/exit  # Exit game (ExitDialog)
+DELETE /games/:id     # Delete game (GameTiles' bin, ExitDialog's endLabel)
 ```
 
 ## Customization Points
