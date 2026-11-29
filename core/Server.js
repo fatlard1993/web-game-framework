@@ -12,11 +12,9 @@ import { href, paths } from '../client/paths.js';
 import consoleLogger from './consoleLogger.js';
 import Database from './Database.js';
 import { isPrivate } from './router/basicGameRoutes.js';
+import { BUILD_PATH, STATUS_PATH } from './status.js';
 
-// Where every game says how it's doing, the same on each so one watcher reads them all
-export const STATUS_PATH = '/.well-known/web-game';
-// Which build of its page the server serves, so a page left open can tell a newer one went up (client stayFresh)
-export const BUILD_PATH = '/.well-known/web-game-build';
+export { BUILD_PATH, STATUS_PATH };
 
 /**
  * Minimal WebSocket server for multiplayer games, on the server kit's `serve` (from `@vanilla-bean/components/app`)
@@ -44,7 +42,8 @@ export const BUILD_PATH = '/.well-known/web-game-build';
 // GAME_DATABASE, so the two never write over each other's games: started from a copy of the live saves the first time
 const ownSaves = live => {
 	// GAME_DATA, the working copy's folder for all its files, holds its saves too when GAME_DATABASE doesn't name them
-	const own = process.env.GAME_DATABASE ?? (process.env.GAME_DATA && path.join(process.env.GAME_DATA, path.basename(live)));
+	const own =
+		process.env.GAME_DATABASE ?? (process.env.GAME_DATA && path.join(process.env.GAME_DATA, path.basename(live)));
 
 	if (!own) return live;
 	if (!existsSync(own) && existsSync(live)) {
@@ -356,7 +355,8 @@ export default class Server {
 	 * @param {object} game - The game
 	 */
 	publish(game) {
-		for (const socket of Object.values(this.clients)) if (isOn(socket.data.presence, game.id)) this._sendView(socket, game);
+		for (const socket of Object.values(this.clients))
+			if (isOn(socket.data.presence, game.id)) this._sendView(socket, game);
 	}
 
 	/**
@@ -524,7 +524,7 @@ export default class Server {
 	 * are going and the players in them, each room and where to watch it, and anything the game adds through its
 	 * `status` option. Players by count only, never by name: an exposed game answers this to anyone. The rooms are the
 	 * ones GET /games already lists to anyone.
-	 * @returns {object} The status
+	 * @returns {import('./status.js').WebGameStatus} The status
 	 */
 	statusReport() {
 		const games = Object.values(this.games).filter(Boolean);

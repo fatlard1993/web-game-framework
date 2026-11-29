@@ -8,3 +8,4 @@ export { default as EventRouter } from './EventRouter.js';
 export { default as basicGameRoutes } from './router/basicGameRoutes.js';
 export { refuse, ActionRefused } from './actions.js';
 export { createTable } from './table.js';
+export { STATUS_PATH, BUILD_PATH, sampleStatus, isStatus } from './status.js';
