@@ -11,6 +11,7 @@ import { href, paths } from '../client/paths.js';
 
 import consoleLogger from './consoleLogger.js';
 import Database from './Database.js';
+import { isPrivate } from './router/basicGameRoutes.js';
 
 // Where every game says how it's doing, the same on each so one watcher reads them all
 export const STATUS_PATH = '/.well-known/web-game';
@@ -489,6 +490,8 @@ export default class Server {
 	 */
 	statusReport() {
 		const games = Object.values(this.games).filter(Boolean);
+		// Rooms as GET /games lists them to anyone: a private game counts, but isn't named
+		const listed = games.filter(game => !isPrivate(game));
 		let metrics = [];
 
 		try {
@@ -504,7 +507,7 @@ export default class Server {
 			uptime: Math.round(process.uptime()),
 			memory: process.memoryUsage().rss,
 			metrics,
-			rooms: games.map(game => ({
+			rooms: listed.map(game => ({
 				id: game.id,
 				name: game.name,
 				players: game.players?.size ?? 0,

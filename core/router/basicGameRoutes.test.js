@@ -81,4 +81,32 @@ describe('basicGameRoutes', () => {
 		expect(refused.status).toBe(400);
 		expect(await refused.json()).toEqual({ message: 'Pick at least one pack' });
 	});
+
+	test('a private game is listed only to a page that names it, and is still reached by its link', async () => {
+		const routes = basicGameRoutes({ logger: quietLogger });
+		const server = mockServer();
+
+		server.games.hid = { id: 'hid', options: { private: true }, toClient: () => ({ id: 'hid' }) };
+
+		const listed = async url => (await (await routes(new Request(url), server)).json()).map(({ id }) => id);
+
+		expect(await listed('http://localhost/games')).toEqual(['abc']);
+		expect(await listed('http://localhost/games?include=hid,zzz')).toEqual(['abc', 'hid']);
+		expect((await routes(new Request('http://localhost/games/hid'), server)).status).toBe(200);
+	});
+
+	test('with deleteOnlyEmpty a game someone is in is not deleted', async () => {
+		const routes = basicGameRoutes({ logger: quietLogger, deleteOnlyEmpty: true });
+		const removed = [];
+		const server = { ...mockServer(), removeGame: id => removed.push(id) };
+
+		server.games.abc.people = () => [{ id: 'p1' }];
+		const busy = await routes(new Request('http://localhost/games/abc', { method: 'DELETE' }), server);
+
+		server.games.abc.people = () => [];
+		const empty = await routes(new Request('http://localhost/games/abc', { method: 'DELETE' }), server);
+
+		expect([busy.status, empty.status]).toEqual([409, 204]);
+		expect(removed).toEqual(['abc']);
+	});
 });

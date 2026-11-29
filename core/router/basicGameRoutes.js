@@ -6,7 +6,7 @@ import { ActionRefused } from '../actions.js';
  * Basic game CRUD routes for web-game-framework
  *
  * Provides standard REST endpoints for game management:
- * - GET /games - List all games
+ * - GET /games - List the games, a private one (made with `private: true`) only when ?include= names it
  * - GET /games/:id - Get game details
  * - POST /games - Create new game
  * - POST /games/:id/join - Join game
@@ -15,6 +15,7 @@ import { ActionRefused } from '../actions.js';
  * @param {object} options - Configuration options
  * @param {object} options.logger - Optional logger with info/error methods (defaults to console)
  * @param {string} [options.basePath] - Prefix for all routes (e.g. '/api')
+ * @param {boolean} [options.deleteOnlyEmpty] - A game is deleted only when no one is in it (bots aside)
  * @returns {Function} Router middleware function
  * @example
  * import { Server } from '@fatlard1993/web-game-framework';
@@ -26,6 +27,9 @@ import { ActionRefused } from '../actions.js';
  *   // ... handle other routes
  * };
  */
+// A game made with `private: true` isn't listed to everyone: it's reached by its link
+export const isPrivate = game => Boolean(game.options?.private);
+
 export default function basicGameRoutes(options = {}) {
 	const logger = options.logger || console;
 	const basePath = options.basePath || '';
@@ -39,7 +43,10 @@ export default function basicGameRoutes(options = {}) {
 		// GET /games - List all games
 		match = requestMatch('GET', `${basePath}/games`, request);
 		if (match) {
-			const games = Object.values(server.games).filter(game => game);
+			// The private games a page names: the ones it was given the link to, or holds a seat in
+			const include = new Set((new URL(request.url).searchParams.get('include') ?? '').split(',').filter(Boolean));
+			const games = Object.values(server.games).filter(game => game && (!isPrivate(game) || include.has(game.id)));
+
 			return Response.json(games.map(game => game.toClient()));
 		}
 
@@ -147,6 +154,9 @@ export default function basicGameRoutes(options = {}) {
 			if (!game) {
 				return Response.json({ message: 'Game not found' }, { status: 404 });
 			}
+
+			if (options.deleteOnlyEmpty && (game.people?.().length ?? 0) > 0)
+				return Response.json({ message: 'Someone is still in that game' }, { status: 409 });
 
 			server.removeGame(match.gameId);
 			logger.info('Game deleted', { gameId: match.gameId });
