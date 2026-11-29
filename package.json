@@ -68,7 +68,8 @@
 		"lint:fix": "bun --bun eslint --fix",
 		"format": "bun run lint:fix && bun --bun prettier --write . --log-level warn",
 		"test": "bun test",
-		"test:watch": "bun test --watch"
+		"test:watch": "bun test --watch",
+		"check:scaffold": "bun scripts/check-scaffold.js"
 	},
 	"dependencies": {
 		"lowdb": "^7.0.1",

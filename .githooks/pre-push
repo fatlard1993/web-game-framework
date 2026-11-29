@@ -4,3 +4,7 @@ sh node_modules/@vanilla-bean/components/githooks/pre-push "$@" || exit 1
 
 # Checked, not fixed: a fix made now would land beside the pushed commits, not in them
 bun --bun prettier --check . --log-level warn || { echo 'Not formatted: bun run format, then commit it'; exit 1; }
+
+# The library a game must have is the one the framework is tested on, and a game made from the scaffold works on it
+bun scripts/check-peer.js || exit 1
+bun scripts/check-scaffold.js || exit 1
