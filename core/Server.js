@@ -102,6 +102,8 @@ export default class Server {
 	 *   outside, added to what /.well-known/web-game says of every game
 	 * @param {string|false} [options.watch] - The path of the screen that watches a room (default paths.watch), or false
 	 *   for a game without one: /.well-known/web-game links each room to it
+	 * @param {boolean} [options.table] - Keep one game in being, the open table (createTable): made when none was saved,
+	 *   and named by GET /table
 	 * @param {object} [options.websocket] - Optional websocket handlers
 	 * @param {Function} [options.websocket.message] - Custom message handler (socket, message)
 	 * @param {Function} [options.websocket.open] - Custom open handler (socket)
@@ -123,6 +125,7 @@ export default class Server {
 		websocket,
 		exit = true,
 		static: statics,
+		table = false,
 	}) {
 		this.clients = {};
 		this.games = {};
@@ -149,7 +152,7 @@ export default class Server {
 
 		// The saved games, loaded as soon as the database is read: a request about games waits for it (gamesLoaded), so
 		// nothing is told a game is missing in the moment before it comes back
-		this.gamesLoaded =
+		this.gamesLoaded = (
 			database && Game
 				? new Promise(resolve =>
 						database.onReady(() => {
@@ -157,7 +160,12 @@ export default class Server {
 							resolve();
 						}),
 					)
-				: Promise.resolve();
+				: Promise.resolve()
+		).then(() => {
+			// The open table: the one saved, or a new one
+			if (table && Game && !Object.keys(this.games).length) this.createGame({ name: 'Table' });
+		});
+		this.table = table;
 
 		// On the way out (stopped, or a crash), what's waiting to be saved is written first; `exit: false` leaves the
 		// process's ending to whoever runs it (a test)
@@ -328,7 +336,9 @@ export default class Server {
 		const { gameId, playerId } = socket.data.presence ?? {};
 		const game = gameId && this.games[gameId];
 		const result =
-			game && playerId ? game.act(playerId, action, data) : { ok: false, error: 'This page is not in a game' };
+			game && (playerId || game.constructor.open)
+				? game.act(playerId, action, data)
+				: { ok: false, error: 'This page is not in a game' };
 
 		socket.send(JSON.stringify({ update: 'acted', gameId, ack, ...result }));
 	}
@@ -641,6 +651,9 @@ export default class Server {
 			if (pathname === '/join-url' && request.method === 'GET') return Response.json({ url: this.lanUrl() });
 
 			return this.gamesLoaded.then(async () => {
+				if (this.table && pathname === '/table' && request.method === 'GET')
+					return Response.json({ id: Object.keys(this.games)[0] ?? null });
+
 				const answered = await customRouter?.(this)(request, httpServer);
 
 				return answered ?? (this.statics ? serveStatic(request, this.statics) : undefined);

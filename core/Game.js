@@ -29,8 +29,8 @@ const OWN_EVENTS = new Set(['addPlayer', 'removePlayer', 'presence']);
  * - afterBroadcast(key, data) - Called after each broadcast has gone out
  *
  * Statics: `version` and `migrations` (saves brought up to date), `transient` (state keys never saved), `events` (the
- * keys the game broadcasts: in development, broadcasting another is said once); and an `actions` object of what players
- * can do (see act)
+ * keys the game broadcasts: in development, broadcasting another is said once), `open` (anyone's page may act, seated
+ * or not: an open table); and an `actions` object of what players can do (see act)
  * @example
  * ```js
  * class MyGame extends Game {
@@ -256,12 +256,13 @@ export default class Game {
 		const player = this.players.get(playerId);
 
 		if (typeof action !== 'function') return { ok: false, error: `No such action: ${name}` };
-		if (!player) return { ok: false, error: 'Not a player in this game' };
+		// An open game's actions come from anyone's page: the player is null for a page with no seat
+		if (!player && !this.constructor.open) return { ok: false, error: 'Not a player in this game' };
 
 		let result;
 
 		try {
-			result = action.call(this, player, data);
+			result = action.call(this, player ?? null, data);
 		} catch (error) {
 			if (error instanceof ActionRefused) return { ok: false, error: error.message };
 			this.logger.error('An action failed', { gameId: this.id, action: name, error: error.stack ?? error.message });

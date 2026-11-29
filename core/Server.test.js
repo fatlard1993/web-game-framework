@@ -391,7 +391,13 @@ test("the build the server serves is its index.html's time and size, and null wi
 test("every game's console lists its games, inspects one and says its stats, and passes anything else to the game", () => {
 	const said = [];
 	const log = console.log;
-	const game = { id: 'g1', name: 'Room', players: new Map([['p', {}]]), online: new Set(), toSaveState: () => ({ id: 'g1' }) };
+	const game = {
+		id: 'g1',
+		name: 'Room',
+		players: new Map([['p', {}]]),
+		online: new Set(),
+		toSaveState: () => ({ id: 'g1' }),
+	};
 	const server = { games: { g1: game }, statusReport: () => ({ games: 1 }) };
 	const own = [];
 
@@ -409,4 +415,25 @@ test("every game's console lists its games, inspects one and says its stats, and
 	expect(said[1][0]).toContain('"id": "g1"');
 	expect(said[2][0]).toEqual({ games: 1 });
 	expect(own).toEqual([['spawn alien', true]]);
+});
+
+test('a server with table: true keeps one open table in being and names it at /table', async () => {
+	const { createTable } = await import('./table.js');
+	const quiet = { info() {}, debug() {}, warning() {}, error() {} };
+	const server = new Server({
+		port: 0,
+		exit: false,
+		logger: quiet,
+		table: true,
+		Game: createTable({ apply: state => state }),
+	});
+
+	await server.ready;
+	// Asked of the router itself: the test page's Response isn't the one Bun serves
+	const answer = await server._createDefaultRouter()(new Request('http://localhost/table'), server.httpServer);
+	const { id } = await answer.json();
+
+	expect(Object.keys(server.games)).toEqual([id]);
+	expect(server.games[id].constructor.open).toBe(true);
+	server.httpServer.stop(true);
 });
