@@ -1,0 +1,66 @@
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
+
+import { newGame } from './new-game.js';
+import { renameGame } from './rename-game.js';
+import { upgradeGame } from './upgrade-game.js';
+
+const made = [];
+const scratch = async () => {
+	const folder = await mkdtemp(join(tmpdir(), 'upgrade-game-'));
+
+	made.push(folder);
+
+	return folder;
+};
+
+afterEach(async () => {
+	await Promise.all(made.splice(0).map(folder => rm(folder, { recursive: true, force: true })));
+});
+
+test("an old game is brought up to the scaffold's ways once, and running it again changes nothing", async () => {
+	const folder = await scratch();
+
+	await mkdir(join(folder, 'data'));
+	await writeFile(join(folder, 'data/games.json'), '{}');
+	await writeFile(join(folder, 'server.js'), '');
+	await writeFile(join(folder, 'CLAUDE.md'), '# old\n\nNotes.\n');
+	await writeFile(
+		join(folder, 'package.json'),
+		JSON.stringify({
+			name: 'old',
+			scripts: { dev: 'NODE_ENV=development bun --hot server.js' },
+			dependencies: { '@vanilla-bean/components': '^7.0.2' },
+		}),
+	);
+
+	const done = await upgradeGame(folder);
+	const pkg = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8'));
+
+	expect(done).toHaveLength(4);
+	expect(await readFile(join(folder, 'CLAUDE.md'), 'utf8')).toContain('GAME_RULES.md');
+	expect(pkg.webGame).toEqual({ title: 'old', entry: 'server.js', portVia: 'env', database: 'data/games.json' });
+	expect(pkg.scripts.dev).toBe('NODE_ENV=development bun --watch server.js');
+	expect(pkg.dependencies['@vanilla-bean/components']).toMatch(/^\^7\.(1\d|[2-9]\d)\./);
+	expect(await upgradeGame(folder)).toEqual([]);
+});
+
+test("a new game's title is changed everywhere it shows", async () => {
+	const folder = join(await scratch(), 'g');
+
+	await newGame(folder, { title: 'First' });
+	const changed = await renameGame(folder, 'Mic & Drop');
+
+	expect(changed.sort()).toEqual([
+		'CLAUDE.md',
+		'README.md',
+		'client/index.html',
+		'client/manifest.json',
+		'package.json',
+	]);
+	expect(await readFile(join(folder, 'client/index.html'), 'utf8')).toContain('<title>Mic &amp; Drop</title>');
+	expect(JSON.parse(await readFile(join(folder, 'client/manifest.json'), 'utf8')).short_name).toBe('Mic & Drop');
+	expect((await readFile(join(folder, 'README.md'), 'utf8')).startsWith('# Mic & Drop\n')).toBe(true);
+	expect(JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')).webGame.title).toBe('Mic & Drop');
+});
