@@ -1,6 +1,6 @@
 {
 	"name": "@vanilla-bean/web-game-framework",
-	"version": "0.2.3",
+	"version": "0.2.4",
 	"type": "module",
 	"description": "Lightweight framework for building multiplayer web games with Bun and WebSockets",
 	"license": "MIT",
