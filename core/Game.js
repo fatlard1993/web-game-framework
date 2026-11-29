@@ -6,6 +6,9 @@ import Players from './Players.js';
 import EventRouter from './EventRouter.js';
 import consoleLogger from './consoleLogger.js';
 
+// What the framework broadcasts of its own, whatever a game declares
+const OWN_EVENTS = new Set(['addPlayer', 'removePlayer', 'presence']);
+
 /**
  * Base Game class with player management, broadcasting, and save/load
  *
@@ -25,8 +28,9 @@ import consoleLogger from './consoleLogger.js';
  * - onPlayerRejoined(player) - Called when a player joins again with the id they had
  * - afterBroadcast(key, data) - Called after each broadcast has gone out
  *
- * Statics: `version` and `migrations` (saves brought up to date), `transient` (state keys never saved); and an
- * `actions` object of what players can do (see act)
+ * Statics: `version` and `migrations` (saves brought up to date), `transient` (state keys never saved), `events` (the
+ * keys the game broadcasts: in development, broadcasting another is said once); and an `actions` object of what players
+ * can do (see act)
  * @example
  * ```js
  * class MyGame extends Game {
@@ -313,6 +317,17 @@ export default class Game {
 	broadcast(key, data) {
 		// A game that's gone says nothing: a delay or a callback that outlived it has no one to tell
 		if (this.disposed) return;
+
+		const { events } = this.constructor;
+
+		if (process.env.NODE_ENV === 'development' && events && !OWN_EVENTS.has(key) && !events.includes(key)) {
+			const undeclared = (this.constructor._undeclared ??= new Set());
+
+			if (!undeclared.has(key)) {
+				undeclared.add(key);
+				this.logger.warning(`Broadcast "${key}" isn't in the game's events`);
+			}
+		}
 
 		// Validate data (hook)
 		if (!this.validateBroadcastData(key, data)) {

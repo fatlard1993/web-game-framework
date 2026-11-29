@@ -1,4 +1,16 @@
 import EventRouter from '../core/EventRouter.js';
+
+// What the framework itself sends a page, handled by its own kits rather than a game's router
+const FRAMEWORK_EVENTS = new Set([
+	'state',
+	'acted',
+	'refused',
+	'newGame',
+	'removedGame',
+	'addPlayer',
+	'removePlayer',
+	'presence',
+]);
 import { onMessage } from './socket.js';
 
 /**
@@ -18,14 +30,19 @@ import { onMessage } from './socket.js';
  *   console.log('Player event:', eventName, data);
  * });
  * ```
+ * In development an event that arrives with no handler is said once, and `events` (the game's own list, the one its
+ * Game declares as `static events`) lets router.unhandled() name the declared events nothing handles yet: a test can
+ * expect it empty.
  * @param {object} options - Router configuration
  * @param {string} [options.gameId] - Filter messages by game ID
  * @param {object} [options.context] - Context object (e.g., gameContext)
  * @param {object} [options.logger] - Optional logger
+ * @param {string[]} [options.events] - The events the game broadcasts
  * @returns {EventRouter} Configured event router with socket listener
  */
-export function createClientEventRouter({ gameId, context, logger } = {}) {
+export function createClientEventRouter({ gameId, context, logger, events } = {}) {
 	const router = new EventRouter({ context, logger });
+	const said = new Set();
 
 	// Setup socket message listener
 	const cleanup = onMessage(async data => {
@@ -42,9 +59,23 @@ export function createClientEventRouter({ gameId, context, logger } = {}) {
 			return;
 		}
 
+		if (
+			process.env.NODE_ENV === 'development' &&
+			!FRAMEWORK_EVENTS.has(eventName) &&
+			!router._getMatchingHandlers(eventName).size &&
+			!said.has(eventName)
+		) {
+			said.add(eventName);
+			// eslint-disable-next-line no-console
+			console.warn(`[EventRouter] "${eventName}" arrived with nothing to handle it`, data);
+		}
+
 		// Emit to router
 		await router.emit(eventName, data, { raw: data });
 	});
+
+	/** @returns {string[]} The declared events nothing handles */
+	router.unhandled = () => (events ?? []).filter(name => !router._getMatchingHandlers(name).size);
 
 	// Store cleanup function on router
 	router.destroy = () => {
