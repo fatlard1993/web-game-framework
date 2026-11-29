@@ -121,3 +121,38 @@ test('requests about games wait for the saved games to load, and a removed game 
 	globalThis.Response = DomResponse;
 	process.env.NODE_ENV = nodeEnv;
 });
+
+test('a delay runs once, and one still waiting when the game is disposed never runs; a disposed game says nothing', async () => {
+	const { server } = recordingServer();
+	const told = [];
+
+	server.socketBroadcast = data => told.push(data.update);
+
+	const game = new Game({ server, logger: quiet });
+	const ran = [];
+
+	game.after(5, () => ran.push('soon'));
+	game.after(60, () => ran.push('late'));
+	await Bun.sleep(20);
+	game.dispose();
+	told.length = 0;
+	game.broadcast('boom', {});
+	await Bun.sleep(60);
+
+	expect(ran).toEqual(['soon']);
+	expect(told).toEqual([]);
+});
+
+test('a delay that throws is logged and the game carries on', async () => {
+	const { server } = recordingServer();
+	const errors = [];
+	const game = new Game({ server, logger: { ...quiet, error: message => errors.push(message) } });
+
+	game.after(1, () => {
+		throw new Error('fuse');
+	});
+	await Bun.sleep(10);
+	game.dispose();
+
+	expect(errors).toEqual(['A delayed step failed']);
+});

@@ -232,6 +232,7 @@ export default class Game {
 
 	/**
 	 * A player's action, from their page (the Server ties it to the page's player; the message can't claim another):
+		if (this.disposed) return;
 	 * runs the game's `actions[name](player, data)` with `this` the game, then publishes. An action throws
 	 * refuse('why') to turn it down, which the player's page is told. What the action returns (an id it made, say) goes
 	 * back to the page as `result`.
@@ -310,6 +311,9 @@ export default class Game {
 			return;
 		}
 
+		// A game that's gone says nothing: a delay or a callback that outlived it has no one to tell
+		if (this.disposed) return;
+
 		// Augment data (hook)
 		const augmentedData = this.augmentBroadcastData(key, data);
 
@@ -387,6 +391,58 @@ export default class Game {
 			try {
 				tick();
 			} catch (error) {
+	/**
+	 * Whether a player is a computer player (added with `{ bot: true }`)
+	 * @param {string} id - Player ID
+	 * @returns {boolean} Whether they're a bot
+	 */
+	isBot(id) {
+		return Boolean(this.players.get(id)?.bot);
+	}
+
+	/**
+	 * The people here: the players with a page open on the game, bots left out
+	 * @returns {object[]} The players
+	 */
+	people() {
+		return [...this.players.values()].filter(player => !player.bot && this.online.has(player.id));
+	}
+
+	/**
+	 * The Server's count of the pages watching the game: on a change, the onWatchers(count) hook runs and every page is
+	 * sent its view again, which carries `watchers` (so a phone can turn into a remote while a TV shows the game)
+	 * @param {number} count - How many
+	 */
+	setWatchers(count) {
+		if (count === this.watchers) return;
+		this.watchers = count;
+		if (typeof this.onWatchers === 'function') this.onWatchers(count);
+		this.publish();
+	}
+
+	/**
+	 * Runs `then` once after `ms`, unless the game is removed first (dispose): a fuse, a respawn, a turn's time running
+	 * out. An error in it is logged.
+	 * @param {number} ms - How long
+	 * @param {Function} then - What runs
+	 * @returns {object} The timer, for stopping it sooner with clearTimeout
+	 */
+	after(ms, then) {
+		const timer = setTimeout(() => {
+			this._delays?.delete(timer);
+			try {
+				then();
+			} catch (error) {
+				this.logger.error('A delayed step failed', { gameId: this.id, error: error.stack ?? error.message });
+			}
+		}, ms);
+
+		timer.unref?.();
+		(this._delays ??= new Set()).add(timer);
+
+		return timer;
+	}
+
 				this.logger.error('A game loop failed', { gameId: this.id, error: error.stack ?? error.message });
 			}
 		}, ms);
@@ -414,8 +470,11 @@ export default class Game {
 	/**
 	 * Whether a player has a page open on the game: the Server says so as their page announces itself and when its last
 	 * connection closes. A player who closed the page stays a player (their place and score kept for when they're back)
+		this.disposed = true;
 	 * but is no longer here. Broadcasts `presence` ({ id, online }) on a change, and calls the onPresence(id, online)
 	 * hook, where a game takes a ship out of space or a hand off the table.
+		for (const timer of this._delays ?? []) clearTimeout(timer);
+		this._delays?.clear();
 	 * @param {string} id - Player ID
 	 * @param {boolean} online - Whether they're here
 	 */
