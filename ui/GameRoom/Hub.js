@@ -5,6 +5,7 @@ import { getGames, href, onMessage, pathsWith } from '../../client/index.js';
 import { joinUrl } from '../../client/joinUrl.js';
 import { GameList, GameListText } from './GameList.js';
 import GameInfoPopover from './GameInfoPopover.js';
+import GameTiles from './GameTiles.js';
 
 export default class Hub extends View {
 	static schema = {
@@ -16,6 +17,8 @@ export default class Hub extends View {
 		buttons: {},
 		watch: { default: true },
 		popoverOptions: {},
+		// The games as tiles (GameTiles) rather than a list: true, or GameTiles' options
+		tiles: {},
 		// The paths that differ from the framework's, by name (client/paths.js): the links to each game build from them
 		paths: {},
 	};
@@ -50,6 +53,18 @@ export default class Hub extends View {
 
 	async _init() {
 		this._socketCleanup?.();
+
+		if (this.options.tiles) {
+			this._body.empty();
+			new GameTiles({
+				watch: this.options.watch,
+				...(this.options.paths && { paths: this.options.paths }),
+				...(typeof this.options.tiles === 'object' && this.options.tiles),
+				appendTo: this._body,
+			});
+
+			return;
+		}
 
 		// Loading until the list first shows; after that, a live update keeps it on screen until the new one is here
 		if (!this._listed) {

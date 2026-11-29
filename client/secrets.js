@@ -46,3 +46,14 @@ export const forgetSeat = gameId => {
 export const lastName = () => storage()?.getItem(NAME) ?? storage()?.getItem('lastName') ?? '';
 
 export const keepName = name => name && storage()?.setItem(NAME, name);
+
+/** @returns {string[]} The games this browser holds a seat in */
+export const seatedGames = () => {
+	const kept = storage();
+
+	if (!kept) return [];
+
+	return Array.from({ length: kept.length }, (_, at) => kept.key(at))
+		.filter(key => key?.startsWith(SEAT))
+		.map(key => key.slice(SEAT.length));
+};

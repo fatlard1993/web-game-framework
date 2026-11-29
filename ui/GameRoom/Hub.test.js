@@ -215,3 +215,18 @@ describe('Hub', () => {
 		expect(copied.matches('.anchored, .stacked')).toBe(true);
 	});
 });
+
+test('a hub given tiles shows the games as tiles', async () => {
+	const { default: Hub } = await import('./Hub.js');
+
+	resetRequest();
+	const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () =>
+		Response.json([{ id: 't1', name: 'Tiled', players: [] }]),
+	);
+	const hub = new Hub({ tiles: true, appendTo: document.body });
+
+	expect(await screen.findByText('Tiled')).toBeInTheDocument();
+	expect(screen.getByRole('button', { name: 'Join' })).toBeInTheDocument();
+	hub.destroy();
+	fetchSpy.mockRestore();
+});

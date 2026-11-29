@@ -1,7 +1,7 @@
 import { Link, Button, Notify, Form, EmptyState, failureReason, theme } from '@vanilla-bean/components';
 
 import { View } from '../layout/index.js';
-import { forgetSeat, getGame, href, joinAndPlay, pathsWith, seatOf } from '../../client/index.js';
+import { forgetSeat, getGame, href, joinAndPlay, lastName, pathsWith, randomName, seatOf } from '../../client/index.js';
 
 export default class Join extends View {
 	static schema = {
@@ -15,6 +15,8 @@ export default class Join extends View {
 		playUrl: {},
 		// Where Back goes, and a game that's gone; the hub by default (toolbar.backHref too)
 		backHref: {},
+		// Join at once, with no form: as the name this browser had last, or an animal's
+		quick: { default: false },
 		// The paths that differ from the framework's, by name (client/paths.js)
 		paths: {},
 	};
@@ -108,6 +110,12 @@ export default class Join extends View {
 
 		if (playerId && game.body.players.some(({ id }) => id === playerId)) {
 			window.location.href = this.seatHref();
+
+			return;
+		}
+
+		if (this.options.quick) {
+			await joinAndPlay(this.options.gameId, { name: lastName() || randomName(), playUrl: this.seatHref() });
 
 			return;
 		}

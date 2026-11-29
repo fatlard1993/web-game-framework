@@ -91,4 +91,25 @@ describe('Join', () => {
 		await waitFor(() => expect(localStorage.getItem('g3')).toBeNull());
 		expect(window.location.hash).toBe('#/hub');
 	});
+
+	test('quick joins at once with the name this browser had last, no form', async () => {
+		const sent = [];
+
+		fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+			if (init?.method === 'POST') {
+				sent.push(JSON.parse(init.body));
+
+				return Response.json({ id: 'p5', name: 'Grace' });
+			}
+
+			return Response.json({ id: 'gq', name: 'Quick', players: [] });
+		});
+		localStorage.setItem('wgf.name', 'Grace');
+
+		join = new Join({ gameId: 'gq', quick: true, appendTo: document.body });
+
+		await waitFor(() => expect(window.location.hash).toBe('#/play/gq'));
+		expect(sent[0].name).toBe('Grace');
+		expect(screen.queryByRole('textbox')).toBe(null);
+	});
 });
