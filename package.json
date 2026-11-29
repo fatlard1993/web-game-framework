@@ -37,7 +37,8 @@
 		"bin",
 		"scaffold",
 		"index.js",
-		"README.md"
+		"README.md",
+		"GAME_RULES.md"
 	],
 	"keywords": [
 		"game",
