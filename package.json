@@ -1,6 +1,6 @@
 {
 	"name": "@vanilla-bean/web-game-framework",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"type": "module",
 	"description": "Lightweight framework for building multiplayer web games with Bun and WebSockets",
 	"license": "MIT",
@@ -26,7 +26,8 @@
 		"./utils/*": "./utils/*.js",
 		"./new-game": "./bin/new-game.js",
 		"./rename-game": "./bin/rename-game.js",
-		"./upgrade-game": "./bin/upgrade-game.js"
+		"./upgrade-game": "./bin/upgrade-game.js",
+		"./core/status": "./core/status.js"
 	},
 	"bin": {
 		"new-game": "./bin/new-game.js",
