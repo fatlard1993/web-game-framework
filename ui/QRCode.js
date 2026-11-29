@@ -13,12 +13,22 @@ import { Component } from '@vanilla-bean/components';
 export default class QRCode extends Component {
 	static schema = {
 		tag: { default: 'canvas' },
-		src: {},
+		// A new address is drawn as it's given (a join link that turns out to be the network's, not localhost)
+		src: {
+			set() {
+				if (this.rendered) this.draw();
+			},
+		},
 		qrCodeConfig: {},
 		onError: { data: true },
 	};
 
 	build() {
+		this.draw();
+	}
+
+	draw() {
+		if (!this.options.src) return;
 		qrCode.toCanvas(this.elem, this.options.src, this.options.qrCodeConfig || {}, error => {
 			if (error) this.options.onError?.(error);
 		});

@@ -9,4 +9,15 @@ describe('QRCode', () => {
 
 		code.destroy();
 	});
+
+	test('a new address is drawn as it is given', () => {
+		const code = new QRCode({ src: 'http://localhost/#/join/abc', appendTo: container });
+		const drawn = [];
+
+		code.draw = () => drawn.push(code.options.src);
+		code.options.src = 'http://192.168.1.20:3000/#/join/abc';
+
+		expect(drawn).toEqual(['http://192.168.1.20:3000/#/join/abc']);
+		code.destroy();
+	});
 });
