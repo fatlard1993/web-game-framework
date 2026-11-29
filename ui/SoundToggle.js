@@ -5,9 +5,10 @@ import { Button } from '@vanilla-bean/components';
  * @example new SoundToggle({ sound, appendTo: toolbar })
  * @param {object} options - Options
  * @param {object} options.sound - What createSound made
+ * @param {object} [options.icons] - What it shows, the game's own: { on, off }, each text or an element (default 🔊, 🔇)
  */
 export default class SoundToggle extends Button {
-	static schema = { sound: { data: true } };
+	static schema = { sound: { data: true }, icons: { data: true } };
 
 	constructor(options = {}, ...children) {
 		super(
@@ -30,8 +31,10 @@ export default class SoundToggle extends Button {
 
 		const { sound } = this.options;
 		const show = ({ muted }) => {
+			const { on = '🔊', off = '🔇' } = this.options.icons ?? {};
+
 			this.options.pressed = muted;
-			this.elem.textContent = muted ? '🔇' : '🔊';
+			this.content(muted ? off : on);
 		};
 
 		show(sound.settings);

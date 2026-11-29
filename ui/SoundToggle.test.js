@@ -67,4 +67,13 @@ describe('SoundToggle', () => {
 
 		expect(sound.toggleMute).not.toHaveBeenCalled();
 	});
+
+	test("it shows the game's own icons when given them", () => {
+		const sound = { settings: { muted: false }, onChange: () => () => {}, toggleMute() {} };
+		const off = document.createElement('svg');
+		const toggle = new SoundToggle({ sound, icons: { on: 'loud', off }, appendTo: document.body });
+
+		expect(toggle.elem.textContent).toBe('loud');
+		toggle.destroy();
+	});
 });
