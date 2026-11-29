@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { cp, mkdir, readdir, readFile, writeFile } from 'fs/promises';
+import { cp, mkdir, readdir, readFile, rename, writeFile } from 'fs/promises';
 import { basename, extname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { parseArgs } from 'util';
@@ -95,6 +95,8 @@ export const newGame = async (folder, { name, title, description, color, framewo
 	if ((await readdir(target)).length) throw new Error(`${target} isn't empty`);
 
 	await cp(SCAFFOLD, target, { recursive: true });
+	// npm leaves a package's .gitignore files out, so the scaffold's travels without its dot
+	await rename(join(target, 'gitignore'), join(target, '.gitignore')).catch(() => {});
 
 	const values = {
 		name: packageTitle,
