@@ -6,6 +6,7 @@ export { act } from './actions.js';
 export { default as enterGame } from './enterGame.js';
 export { joinAndPlay } from './join.js';
 export { createInput, isTouch, inputBlocked } from './input.js';
+export { stayAwake, nudge } from './device.js';
 export { createSound } from './sound.js';
 export { joinUrl } from './joinUrl.js';
 export { seatOf, keepSeat, forgetSeat, lastName, keepName } from './secrets.js';
