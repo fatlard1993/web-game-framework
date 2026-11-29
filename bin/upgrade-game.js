@@ -33,6 +33,20 @@ const below = (a, b) => {
 	return false;
 };
 
+// What the game is called where people see it: its manifest's name, else its page's title, else its package's name
+const titleOf = async (root, pkg) => {
+	const manifest = await readFile(join(root, 'client/manifest.json'), 'utf8')
+		.then(JSON.parse)
+		.catch(() => null);
+	const page = await readFile(join(root, 'client/index.html'), 'utf8').catch(() => '');
+	const title = /<title>([^<]*)<\/title>/
+		.exec(page)?.[1]
+		?.trim()
+		.replace(/&(amp|lt|gt|quot|#39);/g, (whole, name) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name]);
+
+	return manifest?.name || title || pkg.name;
+};
+
 /**
  * Brings a game up to the scaffold's conventions
  * @param {string} folder - The game's folder
@@ -73,12 +87,14 @@ export const upgradeGame = async folder => {
 
 	if (pkg.dependencies?.[OLD_NAME]) {
 		delete pkg.dependencies[OLD_NAME];
-		pkg.dependencies[NAME] = `^${own.version}`;
+		pkg.dependencies = Object.fromEntries(
+			Object.entries({ ...pkg.dependencies, [NAME]: `^${own.version}` }).sort(([a], [b]) => a.localeCompare(b)),
+		);
 		done.push(`it depends on ${NAME} at ^${own.version}`);
 	}
 	if (!pkg.webGame) {
 		pkg.webGame = {
-			title: pkg.name,
+			title: await titleOf(root, pkg),
 			entry: existsSync(join(root, 'server.js')) ? 'server.js' : (pkg.main ?? 'server.js'),
 			portVia: 'env',
 			...(existsSync(join(root, 'data/games.json')) && { database: 'data/games.json' }),
