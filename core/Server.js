@@ -40,7 +40,8 @@ export const STATUS_PATH = '/.well-known/web-game';
 // A working copy run beside the game's live one (paude's arcade, as it's built) names its own save file in
 // GAME_DATABASE, so the two never write over each other's games: started from a copy of the live saves the first time
 const ownSaves = live => {
-	const own = process.env.GAME_DATABASE;
+	// GAME_DATA, the working copy's folder for all its files, holds its saves too when GAME_DATABASE doesn't name them
+	const own = process.env.GAME_DATABASE ?? (process.env.GAME_DATA && path.join(process.env.GAME_DATA, path.basename(live)));
 
 	if (!own) return live;
 	if (!existsSync(own) && existsSync(live)) {
