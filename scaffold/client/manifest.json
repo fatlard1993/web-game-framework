@@ -6,5 +6,6 @@
 	"orientation": "any",
 	"start_url": ".",
 	"theme_color": "{{color}}",
-	"background_color": "#1b1b1b"
+	"background_color": "#1b1b1b",
+	"icons": [{ "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

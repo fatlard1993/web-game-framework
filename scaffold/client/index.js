@@ -1,5 +1,6 @@
 import { Page, Router } from '@vanilla-bean/components';
-import { paths } from '@fatlard1993/web-game-framework/client';
+import { fitToKeyboard } from '@vanilla-bean/components/utils';
+import { paths, stayFresh } from '@fatlard1993/web-game-framework/client';
 import { Create, Hub, Join } from '@fatlard1993/web-game-framework/ui';
 
 import '@fatlard1993/web-game-framework/client/socket';
@@ -28,3 +29,7 @@ export const views = {
 };
 
 new Page({ appendTo: document.body, append: new Router({ views, defaultPath: paths.start }) });
+
+// A phone's keyboard never covers the field being typed in, and a page left open moves onto the newest build
+fitToKeyboard();
+stayFresh();

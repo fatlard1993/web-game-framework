@@ -18,12 +18,20 @@ import { parseArgs } from 'util';
 const SCAFFOLD = fileURLToPath(new URL('../scaffold', import.meta.url));
 const OWN_PACKAGE = fileURLToPath(new URL('../package.json', import.meta.url));
 const FRAMEWORK = 'github:fatlard1993/web-game-framework';
-const FILLED = ['package.json', 'README.md', 'CLAUDE.md', 'client/index.html', 'client/manifest.json'];
+const FILLED = [
+	'package.json',
+	'README.md',
+	'CLAUDE.md',
+	'client/index.html',
+	'client/manifest.json',
+	'client/favicon.svg',
+];
 const DESCRIPTION = 'A multiplayer web game, played together from any device on the network.';
 
 // Each placeholder is written as its file reads it: escaped as a JSON string in the manifest, as text in the page
 const ESCAPE = {
 	'.json': value => JSON.stringify(String(value)).slice(1, -1),
+	'.svg': value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
 	'.html': value =>
 		String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;'),
 };
@@ -96,6 +104,9 @@ export const newGame = async (folder, { name, title, description, color, framewo
 		framework,
 		vbc: vbc ?? (await vbcRange()),
 	};
+
+	// The icon's letter, until the game draws one of its own
+	values.initial = [...values.title][0]?.toUpperCase() ?? '?';
 
 	for (const file of FILLED) {
 		const path = join(target, file);

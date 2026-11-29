@@ -12,5 +12,11 @@
 	"dependencies": {
 		"@fatlard1993/web-game-framework": "{{framework}}",
 		"@vanilla-bean/components": "{{vbc}}"
+	},
+	"webGame": {
+		"title": "{{title}}",
+		"entry": "server.js",
+		"portVia": "env",
+		"database": "data/games.json"
 	}
 }

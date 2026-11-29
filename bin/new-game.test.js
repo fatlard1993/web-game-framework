@@ -95,4 +95,27 @@ describe('newGame', () => {
 		await expect(newGame(folder)).rejects.toThrow("isn't empty");
 		expect(await readdir(folder)).toEqual(['notes.txt']);
 	});
+
+	test('a new game has an icon of its color and letter, a webGame entry for the hub, and imports the rules', async () => {
+		const folder = join(await scratch(), 'moon');
+
+		await newGame(folder, { title: 'moon <rocks>', color: '#123456' });
+
+		const icon = await readFile(join(folder, 'client/favicon.svg'), 'utf8');
+		const pkg = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8'));
+		const manifest = JSON.parse(await readFile(join(folder, 'client/manifest.json'), 'utf8'));
+
+		expect(icon).toContain('fill="#123456"');
+		expect(icon).toContain('>M</text>');
+		expect(pkg.webGame).toEqual({
+			title: 'moon <rocks>',
+			entry: 'server.js',
+			portVia: 'env',
+			database: 'data/games.json',
+		});
+		expect(manifest.icons[0].src).toBe('./favicon.svg');
+		expect(await readFile(join(folder, 'CLAUDE.md'), 'utf8')).toContain(
+			'@node_modules/@fatlard1993/web-game-framework/GAME_RULES.md',
+		);
+	});
 });
