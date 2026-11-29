@@ -4,11 +4,12 @@
 export { default as socket, onMessage, announce } from './socket.js';
 export { act } from './actions.js';
 export { default as enterGame } from './enterGame.js';
+export { joinAndPlay } from './join.js';
 export { createInput, isTouch } from './input.js';
 export { createSound } from './sound.js';
 export { joinUrl } from './joinUrl.js';
-export { stayFresh } from './fresh.js';
 export { seatOf, keepSeat, forgetSeat, lastName, keepName } from './secrets.js';
+export { stayFresh } from './fresh.js';
 export { paths, href, pathsWith } from './paths.js';
 export { default as gameContext } from './gameContext.js';
 export * from './api.js';

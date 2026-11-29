@@ -1,4 +1,4 @@
-import { Link, Button, Notify, EmptyState, copyToClipboard, failureReason } from '@vanilla-bean/components';
+import { Link, Button, Notify, EmptyState, copyToClipboard } from '@vanilla-bean/components';
 
 import { View } from '../layout/index.js';
 import { getGames, href, onMessage, pathsWith } from '../../client/index.js';
@@ -69,16 +69,12 @@ export default class Hub extends View {
 		if (games.status === 'error') {
 			this._listed = false;
 			new EmptyState({
-				icon: 'triangle-exclamation',
 				title: "Couldn't load the games",
-				message: failureReason(games),
-				action: {
-					textContent: 'Try again',
-					onPointerPress: () => {
-						// A refusal is cached like a list: ask again
-						games.invalidateCache();
-						this._init();
-					},
+				failed: games,
+				retry: () => {
+					// A refusal is cached like a list: ask again
+					games.invalidateCache();
+					this._init();
 				},
 				appendTo: this._body,
 			});

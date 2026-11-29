@@ -1,7 +1,7 @@
 import { Link, Button, Notify, Form, EmptyState, failureReason, theme } from '@vanilla-bean/components';
 
 import { View } from '../layout/index.js';
-import { getGame, href, joinGame, pathsWith } from '../../client/index.js';
+import { forgetSeat, getGame, href, joinAndPlay, pathsWith, seatOf } from '../../client/index.js';
 
 export default class Join extends View {
 	static schema = {
@@ -47,18 +47,9 @@ export default class Join extends View {
 								// Pressed before the game has loaded, there's no form yet: the loading state is showing
 								if (!this.form || this.form.hasErrors()) return;
 
-								const join = await joinGame(this.options.gameId, {
-									body: { ...this.form.options.data, playerId: localStorage.getItem(this.options.gameId) },
-								});
+								const { name, ...body } = this.form.options.data;
 
-								if (join.status !== 'success') {
-									return new Notify({ intent: 'danger', content: `Couldn't join the game: ${failureReason(join)}` });
-								}
-
-								localStorage.setItem(this.options.gameId, join.body.id);
-								localStorage.setItem('lastName', join.body.name);
-
-								window.location.href = this.seatHref();
+								await joinAndPlay(this.options.gameId, { name, body, playUrl: this.seatHref() });
 							},
 						}),
 					],
@@ -79,7 +70,7 @@ export default class Join extends View {
 	}
 
 	async _init() {
-		const playerId = localStorage.getItem(this.options.gameId);
+		const playerId = seatOf(this.options.gameId);
 
 		// Loading until the game arrives
 		const loading = new EmptyState({ loading: true, appendTo: this._body });
@@ -91,7 +82,7 @@ export default class Join extends View {
 		if (game.response?.status === 404) {
 			new Notify({ intent: 'danger', content: `Couldn't load the game: ${failureReason(game)}` });
 
-			localStorage.removeItem(this.options.gameId);
+			forgetSeat(this.options.gameId);
 
 			window.location.href = this.options.backHref;
 
@@ -102,15 +93,11 @@ export default class Join extends View {
 		if (game.status === 'error') {
 			const failed = new EmptyState({
 				appendTo: this._body,
-				icon: 'triangle-exclamation',
 				title: "Couldn't load the game",
-				message: failureReason(game),
-				action: {
-					textContent: 'Try again',
-					onPointerPress: () => {
-						failed.destroy();
-						this._init();
-					},
+				failed: game,
+				retry: () => {
+					failed.destroy();
+					this._init();
 				},
 			});
 
