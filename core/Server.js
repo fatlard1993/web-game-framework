@@ -86,7 +86,7 @@ export default class Server {
 	 * @param {object} [options.build] - Client build options for development's watch (buildClient's; its defaults if
 	 *   omitted)
 	 * @param {Function} [options.devConsole] - (command, server) => anything, for a line typed into the dev server's
-	 *   terminal that isn't `b` or `stop`
+	 *   terminal that isn't `b`, `stop` or one of every game's own (`games`, `inspect <id>`, `stats`, `help`)
 	 * @param {Function} [options.status] - (server) => [{ label, value }]: the game's own numbers worth watching from
 	 *   outside, added to what /.well-known/web-game says of every game
 	 * @param {string|false} [options.watch] - The path of the screen that watches a room (default paths.watch), or false
@@ -240,7 +240,7 @@ export default class Server {
 			return this;
 		});
 
-		devConsole(commands && (command => commands(command, this)));
+		devConsole(command => this.command(command, commands));
 
 		// Start health monitoring if logger supports it
 		if (verbosity >= 1) {
