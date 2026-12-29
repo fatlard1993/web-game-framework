@@ -4,7 +4,7 @@
 git clone https://github.com/fatlard1993/web-game-framework.git
 cd web-game-framework
 bun install
-bun test
+bun run test
 bun run lint
 ```
 
@@ -19,12 +19,19 @@ bun run lint
 | `scaffold/` | What `new-game` copies                                      |
 | `bin/`      | `new-game`, `rename-game` and `upgrade-game`                |
 | `examples/` | A small game run against this checkout                      |
+| `lld/`      | What was decided and why, checked as tests                  |
+
+## Why it works the way it does
+
+`lld/` has a document for each part of the framework whose rules a game leans on: [what a page is told](../lld/views.lld.md), [who is here](../lld/presence.lld.md), [rooms](../lld/rooms.lld.md), [saves](../lld/saves.lld.md), [a page on a game](../lld/page.lld.md) and [an open table](../lld/table.lld.md). Each says what was decided and why, and its claims run as tests, with [lldtdd](https://fatlard1993.github.io/lldtdd/), against a real server with real sockets to it. A change to one is a change to the design, and its commit says why.
+
+`bun run test` runs them after the tests, and `bun run lld` alone. To run one, name it: `bunx lldtdd run lld/views.lld.md`. It takes one name and ignores any after it. Keep each claim on one line, since only its first line is read.
 
 ## Before a push
 
 The pre-push hook, set up by `bun install`, runs these:
 
-- lint, the tests, and the formatting (`bun run format` fixes it);
+- lint, the tests, the documents in `lld/`, and the formatting (`bun run format` fixes it);
 - that games are asked for the same version of the component library this is tested on;
 - `bun run check:scaffold`, which makes a new game on this checkout, installs it, runs its tests and builds it.
 
