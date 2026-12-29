@@ -97,7 +97,9 @@ const enterGame = async (
 	const leave = () => {
 		stopListening();
 		socket.removeEventListener('open', reconnected);
-		if (gameContext.gameId === gameId) Object.assign(gameContext, { gameId: '', playerId: '', watch: false });
+		if (gameContext.gameId !== gameId) return;
+		Object.assign(gameContext, { gameId: '', playerId: '', watch: false });
+		announce();
 	};
 
 	owner?.addCleanup?.(`enterGame:${gameId}`, leave);

@@ -53,14 +53,21 @@ let announcedAt = 0;
 
 /**
  * Tells the server which game this page is on, as which player (with their secret) or watching: at once when it
- * changes, and again now and then. enterGame calls it the moment the page has a game.
+ * changes, and again now and then; and once, that the page left the game it was on. enterGame calls it the moment the
+ * page has a game, and as it leaves.
  * @param {boolean} [now] - Say it even if it was said lately
  */
 export const announce = (now = false) => {
 	const { gameId, playerId, watch } = gameContext;
 	const which = gameId && (playerId || watch) ? `${gameId}\n${watch ? '' : playerId}` : '';
 
-	if (!which || socket.readyState !== WebSocket.OPEN) return;
+	if (socket.readyState !== WebSocket.OPEN) return;
+	if (!which) {
+		if (announced) socket.send(JSON.stringify({ type: 'presence', left: announced.split('\n')[0] }));
+		announced = '';
+
+		return;
+	}
 	if (!now && which === announced && Date.now() - announcedAt < PRESENCE_AGAIN_MS) return;
 	socket.send(
 		JSON.stringify(

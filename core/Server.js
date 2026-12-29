@@ -275,10 +275,11 @@ export default class Server {
 	 * watch. That player is here, and the page is sent its view of the game at once.
 	 * @param {object} socket - The page's socket
 	 * A page can watch several games at once, naming them in `gameIds` (a TV showing every table).
-	 * @param {{ gameId: string, gameIds?: string[], playerId?: string, secret?: string, watch?: boolean }} presence -
-	 *   Which game (or games) and player
+	 * @param {{ gameId: string, gameIds?: string[], playerId?: string, secret?: string, watch?: boolean, left?: string }}
+	 *   presence - Which game (or games) and player; or `left`, the game the page is no longer on
 	 */
-	_onPage(socket, { gameId, gameIds, playerId, secret, watch }) {
+	_onPage(socket, { gameId, gameIds, playerId, secret, watch, left }) {
+		if (left !== undefined) return this._onLeaving(socket, left);
 		if (watch && Array.isArray(gameIds)) return this._onWatchingMany(socket, gameIds);
 
 		const game = typeof gameId === 'string' ? this.games[gameId] : undefined;
@@ -297,13 +298,30 @@ export default class Server {
 			socket.data.presence = { gameId, playerId };
 			game.setOnline?.(playerId, true);
 		}
-		for (const left of watchedBy(before)) if (left !== gameId) this._countWatchers(left);
+		if (before?.playerId && (before.gameId !== gameId || before.playerId !== socket.data.presence.playerId))
+			this._leftPage(before);
+		for (const watched of watchedBy(before)) if (watched !== gameId) this._countWatchers(watched);
 		if (watch) this._countWatchers(gameId);
 		// The first view is for a page arriving (or back on a new connection); a page saying again where it is, as it
 		// does now and then, gets an ordinary one
 		const again = before?.gameId === gameId && before.playerId === socket.data.presence.playerId;
 
 		if (game.viewFor) this._sendView(socket, game, { first: !again });
+	}
+
+	/**
+	 * A page went off its game without closing (back to the lobby), as good as closed to that game. One that has since
+	 * said it's on another stays there.
+	 * @param {object} socket - The page's socket
+	 * @param {string} gameId - The game it left
+	 */
+	_onLeaving(socket, gameId) {
+		const before = socket.data.presence;
+
+		if (!before || before.gameIds || before.gameId !== gameId) return;
+		socket.data.presence = undefined;
+		this._leftPage(before);
+		for (const watched of watchedBy(before)) this._countWatchers(watched);
 	}
 
 	/**
@@ -316,6 +334,7 @@ export default class Server {
 		const games = gameIds.filter(id => typeof id === 'string' && this.games[id]);
 
 		socket.data.presence = { gameId: games[0] ?? null, gameIds: new Set(games), playerId: null };
+		if (before?.playerId) this._leftPage(before);
 		for (const left of watchedBy(before)) if (!socket.data.presence.gameIds.has(left)) this._countWatchers(left);
 		for (const id of games) {
 			this._countWatchers(id);
@@ -397,7 +416,7 @@ export default class Server {
 	}
 
 	/**
-	 * A page's connection closed: once a moment has passed with no other page open on that player (a reload comes back
+	 * A page closed, or went elsewhere: once a moment has passed with no other page open on that player (a reload comes back
 	 * within it), they're no longer here
 	 * @param {{ gameId: string, playerId: string }} [presence] - Which game and player the page was
 	 */

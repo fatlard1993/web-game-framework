@@ -28,6 +28,7 @@ class FakeSocket extends EventTarget {
 Object.assign(FakeSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
 
 let socket;
+let announce;
 const RealSocket = globalThis.WebSocket;
 
 beforeAll(async () => {
@@ -37,7 +38,7 @@ beforeAll(async () => {
 	jest.useFakeTimers();
 	// A socket of its own, made with FakeSocket, whichever test file loaded socket.js first
 	// eslint-disable-next-line import/no-unresolved
-	({ default: socket } = await import('./socket.js?fresh'));
+	({ default: socket, announce } = await import('./socket.js?fresh'));
 });
 
 afterAll(() => {
@@ -90,4 +91,22 @@ test("the connection's notices go to the corner stack: nothing on screen caused 
 	const lost = [...document.querySelectorAll('.stacked')].find(elem => elem.textContent.includes('Connection lost'));
 
 	expect(lost).toBeDefined();
+});
+
+test('a page off its game says so once, naming the game it left', async () => {
+	const { default: gameContext } = await import('./gameContext.js');
+	const sent = [];
+
+	latest().drop();
+	jest.advanceTimersByTime(10_000);
+	latest().send = data => sent.push(JSON.parse(data));
+	latest().open();
+
+	Object.assign(gameContext, { gameId: 'g1', playerId: 'p1', watch: false });
+	announce(true);
+	Object.assign(gameContext, { gameId: '', playerId: '' });
+	announce();
+	announce();
+
+	expect(sent.map(({ gameId, left }) => gameId ?? { left })).toEqual(['g1', { left: 'g1' }]);
 });

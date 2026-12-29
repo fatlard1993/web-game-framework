@@ -129,3 +129,46 @@ test("a page's first view comes as it arrives; saying again where it is, as it d
 	Server.prototype._onPage.call(server, back, { gameId: game.id, playerId: id, secret: game.secrets.get(id) });
 	expect(firsts).toEqual([true, false, true]);
 });
+
+test('a page that leaves for the lobby, or for another game, leaves its player too, once a moment has passed', async () => {
+	const { game } = quietGame();
+	const { game: other } = quietGame();
+	const { id } = game.addPlayer('Waffles');
+	const { id: otherId } = other.addPlayer('Waffles');
+	const page = { data: {}, send() {} };
+	const server = {
+		games: { [game.id]: game, [other.id]: other },
+		clients: { page },
+		_sendView() {},
+		_leftPage: Server.prototype._leftPage,
+		_onLeaving: Server.prototype._onLeaving,
+		_countWatchers: Server.prototype._countWatchers,
+	};
+	const say = presence => Server.prototype._onPage.call(server, page, presence);
+	const wait = Server.LEFT_AFTER_MS;
+
+	Server.LEFT_AFTER_MS = 10;
+	try {
+		say({ gameId: game.id, playerId: id, secret: game.secrets.get(id) });
+		say({ gameId: other.id, playerId: otherId, secret: other.secrets.get(otherId) });
+		await Bun.sleep(30);
+		expect([game.online.has(id), other.online.has(otherId)]).toEqual([false, true]);
+
+		// Said late, of a game the page has moved on from: it's still on the other
+		say({ left: game.id });
+		await Bun.sleep(30);
+		expect(other.online.has(otherId)).toBe(true);
+
+		say({ left: other.id });
+		expect(page.data.presence).toBeUndefined();
+		await Bun.sleep(30);
+		expect(other.online.has(otherId)).toBe(false);
+	} finally {
+		Server.LEFT_AFTER_MS = wait;
+	}
+
+	say({ gameId: game.id, watch: true });
+	expect(game.watchers).toBe(1);
+	say({ left: game.id });
+	expect(game.watchers).toBe(0);
+});

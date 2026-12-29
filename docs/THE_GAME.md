@@ -96,7 +96,7 @@ And what you can hear, by writing the method:
 | `onWatchers(count)`                            | A TV coming or going                                         |
 | `onDispose()`                                  | The game being deleted                                       |
 
-A player counts as gone five seconds after their last page closes, so a reload doesn't show. `Server.LEFT_AFTER_MS` sets how long. Someone who goes back to the lobby without closing the page still counts as here until they open another game.
+A player counts as gone five seconds after their last page closes or goes back to the lobby, so a reload doesn't show. `Server.LEFT_AFTER_MS` sets how long.
 
 `createPlayer({ id, name })` returns what a new player starts with, such as a color or a team, merged into them.
 
