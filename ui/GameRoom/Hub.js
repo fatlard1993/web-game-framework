@@ -1,7 +1,7 @@
 import { Link, Button, Notify, EmptyState, copyToClipboard } from '@vanilla-bean/components';
 
 import { View } from '../layout/index.js';
-import { getGames, href, onMessage, pathsWith } from '../../client/index.js';
+import { getGames, href, onMessage, pathsWith, seatedGames } from '../../client/index.js';
 import { joinUrl } from '../../client/joinUrl.js';
 import { GameList, GameListText } from './GameList.js';
 import GameInfoPopover from './GameInfoPopover.js';
@@ -72,7 +72,9 @@ export default class Hub extends View {
 			new EmptyState({ loading: true, appendTo: this._body });
 		}
 
-		const games = await getGames();
+		// The private games this browser sits in are listed beside everyone's
+		const seated = seatedGames();
+		const games = await getGames({ ...(seated.length && { searchParameters: { include: seated.join(',') } }) });
 
 		this._body.empty();
 

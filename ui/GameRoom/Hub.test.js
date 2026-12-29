@@ -48,6 +48,15 @@ describe('Hub', () => {
 		await waitFor(() => expect(screen.getByRole('link', { name: 'Watch' })).toHaveAttribute('href', '#/watch/g1'));
 	});
 
+	test('asks for the private games this browser has a seat in too', async () => {
+		localStorage.setItem('wgf.seat.g7', 'p1');
+		hub = new Hub({ appendTo: container });
+
+		await screen.findByRole('link', { name: 'Join' });
+		localStorage.removeItem('wgf.seat.g7');
+		expect(String(fetchSpy.mock.calls[0][0])).toContain('include=g7');
+	});
+
 	test('watch: false leaves out the Watch link', async () => {
 		hub = new Hub({ appendTo: container, watch: false });
 

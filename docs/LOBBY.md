@@ -102,7 +102,7 @@ import { createGame } from '@vanilla-bean/web-game-framework/client';
 await createGame({ body: { name: 'Just us', private: true } });
 ```
 
-`watchGames` and `GameTiles` still list it for a browser that has a seat in it. The Hub drawn as a list doesn't.
+The lobby still lists it for a browser that has a seat in it.
 
 Private means unlisted, not locked: its link is all it takes, and game ids are five letters and digits.
 
