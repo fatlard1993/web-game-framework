@@ -49,7 +49,8 @@ export const watchGames = (onChange, { include = seatedGames } = {}) => {
 		const asked = ++asking;
 		const ids = typeof include === 'function' ? include() : include;
 		const games = await getGames({
-			invalidateAfter: 0,
+			// Not the answer to a request already on its way, which may be from before the change
+			cache: false,
 			...(ids.length && { searchParameters: { include: ids.join(',') } }),
 		});
 

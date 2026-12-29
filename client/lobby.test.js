@@ -51,6 +51,28 @@ describe('the lobby, kept current', () => {
 		expect(decodeURIComponent(asked[0])).toContain('g1');
 	});
 
+	test('a change heard while the list is on its way asks again, rather than sharing the answer from before it', async () => {
+		const answers = [];
+
+		fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(
+			() => new Promise(resolve => answers.push(games => resolve(Response.json(games)))),
+		);
+
+		const heard = [];
+		const stop = watchGames(({ games, loading }) => loading || heard.push(games.map(({ id }) => id)));
+		const again = watchGames(({ games, loading }) => loading || heard.push(games.map(({ id }) => id)));
+
+		await Bun.sleep(5);
+		expect(answers).toHaveLength(2);
+		answers[0]([{ id: 'g1' }]);
+		answers[1]([{ id: 'g1' }, { id: 'g2' }]);
+		await Bun.sleep(5);
+		stop();
+		again();
+
+		expect(heard).toEqual([['g1'], ['g1', 'g2']]);
+	});
+
 	test('a failure comes with retry', async () => {
 		fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () =>
 			Response.json({ error: 'down' }, { status: 500 }),
