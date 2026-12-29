@@ -51,6 +51,6 @@ A page that lost its connection missed what was sent meanwhile. It gets a `first
 
 ## Catching a typo
 
-An event with a misspelled name does nothing, quietly. Declare the names as `static events` on the game and as `events` on the router. In development the browser's console then says when an event arrives that nothing handles, and the server, at `verbosity: 2` or more, when the game broadcasts one it didn't declare. For a test, `router.unhandled()` lists the declared events with no handler.
+An event with a misspelled name does nothing, quietly. Declare the names as `static events` on the game and as `events` on the router. In development the browser's console then says when an event arrives that nothing handles, and the server's terminal says when the game broadcasts one it didn't declare. For a test, `router.unhandled()` lists the declared events with no handler.
 
 [examples/clicker-game](https://github.com/fatlard1993/web-game-framework/tree/main/examples/clicker-game) is a small game written with broadcasts alone.

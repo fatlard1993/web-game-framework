@@ -129,7 +129,7 @@ new Server({
 - `database` is where [games are saved](SAVING.md). Without it they're gone when the server stops.
 - `router` answers your own requests. Return nothing for one that isn't yours.
 - `static: true` serves the built page from `client/build` for whatever the router leaves.
-- `verbosity` is how much the server says: 0 for errors alone, 1 adds what happens, 2 adds warnings, 3 adds every message. The warnings meant for you while you build a game are at 2.
+- `verbosity` is how much the server says: 0 for errors alone, 1 adds what happens, 2 adds warnings, 3 adds every message. Left out, it's errors alone, and in development the warnings too: they're meant for you while you build a game.
 
 `basicGameRoutes()` is what the lobby and the page's kits talk to:
 

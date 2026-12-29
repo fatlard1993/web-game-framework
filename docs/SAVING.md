@@ -29,7 +29,7 @@ toSaveState() {
 static transient = ['headings', 'sparks'];
 ```
 
-It's JSON, so keep state to plain objects, arrays, strings, numbers and booleans. A `Map` or a `Set` comes back as an empty object. In development, with the server's `verbosity` at 2 or more, the first save that wouldn't come back as it went is said, with where.
+It's JSON, so keep state to plain objects, arrays, strings, numbers and booleans. A `Map` or a `Set` comes back as an empty object. In development, the first save that wouldn't come back as it went is said, with where.
 
 ## When
 
@@ -56,7 +56,7 @@ static migrations = {
 
 Each runs once, in order, on a save older than it, before your constructor sees it. A save with no version is version 1.
 
-A save that still can't be read is skipped, and the rest load. The skip is a warning, so it's said at `verbosity: 2`.
+A save that still can't be read is skipped, and the rest load. The skip is a warning, so it's said in development, and elsewhere at `verbosity: 2`.
 
 ## Files of your own
 
