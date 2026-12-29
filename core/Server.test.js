@@ -47,7 +47,7 @@ describe('Server database option', () => {
 		expect(server.database.options.filePath).toBe(filePath);
 	});
 
-	test('a working copy named in GAME_DATABASE saves to its own file, started from the live saves, and leaves the live file be', () => {
+	test('a working copy named in GAME_DATABASE saves to its own file, started from the live saves, and leaves the live file be', async () => {
 		const own = temporaryFilePath();
 
 		fs.writeFileSync(filePath, JSON.stringify({ games: { a: { id: 'a' } } }));
@@ -57,6 +57,9 @@ describe('Server database option', () => {
 
 			expect(server.database.options.filePath).toBe(own);
 			expect(JSON.parse(fs.readFileSync(own, 'utf8'))).toEqual({ games: { a: { id: 'a' } } });
+
+			// Read to the end before it's rewritten in place
+			await new Promise(resolve => server.database.onReady(resolve));
 
 			// Its own once it has one: the live saves aren't copied over it again
 			fs.writeFileSync(own, JSON.stringify({ games: {} }));

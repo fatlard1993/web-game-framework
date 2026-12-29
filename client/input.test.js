@@ -1,8 +1,14 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
-import { createInput } from './input.js';
+import { createInput, inputBlocked } from './input.js';
 
 let input;
+
+// A dialog another test file left open, or only just closed, would have the controls hear nothing
+beforeEach(async () => {
+	document.body.innerHTML = '';
+	while (inputBlocked()) await Bun.sleep(10);
+});
 
 afterEach(() => {
 	input?.destroy();
@@ -69,7 +75,6 @@ test('an on-screen button holds its control while pressed, and lets it go howeve
 });
 
 test('the controls hear nothing while a dialog is open, nor just after one closes, nor while typing', async () => {
-	const { inputBlocked } = await import('./input.js');
 	const dialog = document.createElement('dialog');
 
 	document.body.append(dialog);

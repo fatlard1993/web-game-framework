@@ -69,21 +69,6 @@ test('a lost connection keeps being retried, backing off, and listeners carry ov
 	expect(heard).toEqual(['hello']);
 });
 
-test('the page coming back into view reconnects at once, without waiting out the backoff', () => {
-	for (let attempt = 0; attempt < 5; attempt++) {
-		latest().drop();
-		jest.advanceTimersByTime(10_000);
-	}
-
-	latest().drop();
-
-	const before = FakeSocket.made.length;
-
-	document.dispatchEvent(new Event('visibilitychange'));
-
-	expect(FakeSocket.made.length).toBe(before + 1);
-});
-
 test("the connection's notices go to the corner stack: nothing on screen caused them", () => {
 	latest().open();
 	latest().drop();
@@ -109,4 +94,18 @@ test('a page off its game says so once, naming the game it left', async () => {
 	announce();
 
 	expect(sent.map(({ gameId, left }) => gameId ?? { left })).toEqual(['g1', { left: 'g1' }]);
+});
+
+// Last, and of this file's own connection: one another test file left closed comes back at the same event
+test('the page coming back into view reconnects at once, without waiting out the backoff', () => {
+	for (let attempt = 0; attempt < 5; attempt++) {
+		latest().drop();
+		jest.advanceTimersByTime(10_000);
+	}
+
+	latest().drop();
+
+	expect(socket.readyState).toBe(FakeSocket.CLOSED);
+	document.dispatchEvent(new Event('visibilitychange'));
+	expect(socket.readyState).toBe(FakeSocket.CONNECTING);
 });
