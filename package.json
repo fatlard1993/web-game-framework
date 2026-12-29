@@ -78,7 +78,7 @@
 		"qrcode": "^1.5.4"
 	},
 	"peerDependencies": {
-		"@vanilla-bean/components": "^7.10.0"
+		"@vanilla-bean/components": "^7.12.0"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^2.1.1",
@@ -87,7 +87,7 @@
 		"@testing-library/dom": "^10.4.2",
 		"@testing-library/jest-dom": "^7.0.1",
 		"@testing-library/user-event": "^14.6.10",
-		"@vanilla-bean/components": "^7.10.0",
+		"@vanilla-bean/components": "^7.12.0",
 		"bun-types": "^1.4.4",
 		"eslint": "^10.15.0",
 		"eslint-plugin-compat": "^7.0.2",
