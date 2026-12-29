@@ -28,6 +28,12 @@ The table here keeps score: an op gives someone points, and more than ten at onc
 
 - a change is drawn at once, and the server ends up with it
   - new _Companion({ table: true }) captures room then await room.online() then new Array() captures drawn then await Subject.openTable({ apply: _Companion.score, onState: state => drawn.push(state.Waffles) }) captures table then table.change({ who: "Waffles", by: 2 }) then drawn.at(-1) captures atOnce then await room.until(() => !table.pending) then table.leave() -> atOnce === 2 && room.game.state.Waffles === 2
+- a change is never drawn twice, though the server's new state, with it in, arrives before the answer that says it was taken
+  - new _Companion({ table: true }) captures room then await room.online() then new Array() captures drawn then await Subject.openTable({ apply: _Companion.score, onState: state => drawn.push(state.Waffles ?? 0) }) captures table then await room.until(() => drawn.length) then table.change({ who: "Waffles", by: 1 }) then table.change({ who: "Waffles", by: 1 }) then await room.until(() => !table.pending) then await room.moment() then table.leave() -> Math.max(...drawn) === 2 && drawn.at(-1) === 2
+- what others change is drawn too, beside this page's own
+  - new _Companion({ table: true }) captures room then await room.online() then new Array() captures drawn then await Subject.openTable({ apply: _Companion.score, onState: state => drawn.push(state) }) captures table then table.change({ who: "Waffles", by: 1 }) then room.game.act(null, "ops", { ops: [{ who: "Pickle", by: 3 }] }) then await room.until(() => drawn.at(-1)?.Pickle && !table.pending) then table.leave() -> drawn.at(-1).Waffles === 1 && drawn.at(-1).Pickle === 3
+- a change the table turns down is never drawn, and doesn't stop the ones after it
+  - new _Companion({ table: true }) captures room then await room.online() then new Array() captures drawn then await Subject.openTable({ apply: _Companion.score, onState: state => drawn.push(state.Waffles) }) captures table then table.change({ who: "Waffles", by: 99 }) then table.change({ who: "Waffles", by: 1 }) then await room.until(() => !table.pending) then table.leave() -> Math.max(...drawn.filter(Boolean)) === 1 && table.state.Waffles === 1
 
 ## A change made offline isn't lost
 

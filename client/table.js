@@ -61,12 +61,17 @@ export const openTable = async ({ apply, onState } = {}) => {
 		pending = pending.filter(kept => kept !== entry);
 		keep(pending);
 	};
+	// Ops sent and not answered yet. The server's state comes before the answer, with the op already in it: drawn then,
+	// with the op applied over it, the change would show twice
+	const asked = new Set();
 	const send = async entry => {
+		asked.add(entry);
+
 		const answer = await act('ops', { ops: [entry.op] });
 
-		if (!answer.ok && answer.error === NO_ANSWER) return;
-		settle(entry);
-		if (!answer.ok) show();
+		asked.delete(entry);
+		if (answer.ok || answer.error !== NO_ANSWER) settle(entry);
+		show();
 	};
 	const resend = () => pending.forEach(send);
 
@@ -75,7 +80,7 @@ export const openTable = async ({ apply, onState } = {}) => {
 		gone: () => {},
 		onState: view => {
 			server = view.state ?? {};
-			show();
+			if (!asked.size) show();
 		},
 	});
 
