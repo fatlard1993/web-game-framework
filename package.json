@@ -28,7 +28,8 @@
 		"./new-game": "./bin/new-game.js",
 		"./rename-game": "./bin/rename-game.js",
 		"./upgrade-game": "./bin/upgrade-game.js",
-		"./core/status": "./core/status.js"
+		"./core/status": "./core/status.js",
+		"./core/actions": "./core/actions.js"
 	},
 	"bin": {
 		"new-game": "./bin/new-game.js",

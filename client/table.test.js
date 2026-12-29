@@ -1,3 +1,5 @@
+import { refuse } from '../core/actions.js';
+
 class QuietSocket extends EventTarget {
 	readyState = 0;
 	send() {}
@@ -37,6 +39,31 @@ describe('an open table on the page', () => {
 		expect(table.pending).toBe(1);
 		expect(JSON.parse(localStorage.getItem('wgf.table.pending'))).toEqual([{ id: 1, op: { who: 'Ana', by: 2 } }]);
 		table.leave();
+	});
+
+	test("a change apply turns down isn't drawn and doesn't stop the page, now or when it's opened again", async () => {
+		fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async url =>
+			String(url).endsWith('/table') ? Response.json({ id: 't1' }) : Response.json({ id: 't1', players: [] }),
+		);
+
+		const strict = (state, op) => {
+			if (op.by > 10) refuse('Too many points at once');
+
+			return apply(state, op);
+		};
+		const table = await openTable({ apply: strict });
+
+		table.change({ who: 'Waffles', by: 99 });
+		table.change({ who: 'Waffles', by: 1 });
+		expect(table.state).toEqual({ Waffles: 1 });
+		// Still the server's to answer: it says why
+		expect(table.pending).toBe(2);
+		table.leave();
+
+		const again = await openTable({ apply: strict });
+
+		expect(again.state).toEqual({ Waffles: 1 });
+		again.leave();
 	});
 
 	test('no table on the server is null', async () => {

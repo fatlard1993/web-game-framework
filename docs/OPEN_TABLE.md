@@ -50,19 +50,19 @@ So `apply` must return a new state rather than change the one it's given, and gi
 
 ## Turning a change down
 
-Say no on the server, around the `apply` you share. The shared one runs on the page too, where throwing would stop the page rather than turn the change down:
+Refuse it in `apply`, with the `refuse` that a page can import too:
 
 ```js
-import { createTable, refuse } from '@vanilla-bean/web-game-framework';
-import { apply } from './shared/ops.js';
+// shared/ops.js
+import { refuse } from '@vanilla-bean/web-game-framework/core/actions';
 
-createTable({
-	apply: (state, op) => {
-		if (!Number.isInteger(op.by)) refuse('Points are whole numbers');
+export const apply = (state, op) => {
+	if (!Number.isInteger(op.by)) refuse('Points are whole numbers');
 
-		return apply(state, op);
-	},
-});
+	return { ...state, [op.who]: (state[op.who] ?? 0) + op.by };
+};
 ```
+
+The page that made the change doesn't draw it. The server has the last word, and its reason is what the page shows.
 
 Anyone who can open the page can change the table, and it doesn't keep who changed what.

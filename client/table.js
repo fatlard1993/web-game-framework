@@ -47,7 +47,15 @@ export const openTable = async ({ apply, onState } = {}) => {
 	let pending = load();
 	let next = Math.max(0, ...pending.map(({ id }) => id)) + 1;
 
-	const seen = () => pending.reduce((state, { op }) => apply(state, op) ?? state, structuredClone(server));
+	// An op apply turns down isn't drawn; it's still sent, for the server to answer and say why
+	const applied = (state, { op }) => {
+		try {
+			return apply(state, op) ?? state;
+		} catch {
+			return state;
+		}
+	};
+	const seen = () => pending.reduce(applied, structuredClone(server));
 	const show = () => onState?.(seen());
 	const settle = entry => {
 		pending = pending.filter(kept => kept !== entry);
