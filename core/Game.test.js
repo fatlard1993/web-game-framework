@@ -56,18 +56,6 @@ describe('Game', () => {
 		expect(game.id).toBe('saved-id');
 	});
 
-	test('initial save includes state set by the subclass constructor', async () => {
-		const server = mockServer();
-		new CustomGame({ server, logger: quietLogger });
-
-		expect(server.created.length).toBe(0);
-		await Promise.resolve();
-
-		expect(server.created.length).toBe(1);
-		expect(server.created[0].id).toBe('custom-id');
-		expect(server.created[0].customState).toBe('initialized');
-	});
-
 	test('restored games do not write an initial save', async () => {
 		const server = mockServer();
 		new CustomGame({ server, logger: quietLogger, saveState: { id: 'saved-id' } });

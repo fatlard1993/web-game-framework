@@ -27,3 +27,6 @@ coverage
 
 # example runtime data
 examples/clicker-game/data
+
+# lldtdd, stopped in the middle
+.lldtdd-*

@@ -274,15 +274,6 @@ describe('Server status', () => {
 		}
 	};
 
-	test('says how many games are going and the players in them, never who', async () => {
-		const report = await status();
-
-		expect(report).toMatchObject({ connections: 0, games: 2, players: 3, metrics: [] });
-		expect(report.uptime).toBeGreaterThanOrEqual(0);
-		expect(report.memory).toBeGreaterThan(0);
-		expect(JSON.stringify(report)).not.toContain('Ada');
-	});
-
 	test("adds the game's own numbers, and a status option that throws costs only those", async () => {
 		expect((await status({ status: () => [{ label: 'deepest dig', value: 42 }] })).metrics).toEqual([
 			{ label: 'deepest dig', value: 42 },
@@ -328,30 +319,6 @@ describe('Server games that fail to construct', () => {
 	});
 
 	const ready = database => new Promise(resolve => database.onReady(resolve));
-
-	test('a failed create leaves nothing registered and saves nothing', async () => {
-		const database = new Database({ filePath, logger: quietLogger });
-		server = new Server({ port: 0, exit: false, database, Game: FragileGame, logger: quietLogger });
-		await ready(database);
-
-		expect(() => server.createGame({ name: 'broken', fail: true })).toThrow('world generation failed');
-		await Promise.resolve();
-
-		expect(Object.keys(server.games)).toEqual([]);
-		expect(Object.keys(database.collections.games.read())).toEqual([]);
-	});
-
-	test('a successful create is registered and saved', async () => {
-		const database = new Database({ filePath, logger: quietLogger });
-		server = new Server({ port: 0, exit: false, database, Game: FragileGame, logger: quietLogger });
-		await ready(database);
-
-		const game = server.createGame({ name: 'fine' });
-		await Promise.resolve();
-
-		expect(server.games[game.id]).toBe(game);
-		expect(Object.keys(database.collections.games.read())).toEqual([game.id]);
-	});
 
 	test('a saved game that cannot be restored is skipped with a warning, and the rest still load', async () => {
 		fs.writeFileSync(
@@ -417,25 +384,4 @@ test("every game's console lists its games, inspects one and says its stats, and
 	expect(said[2][0]).toEqual({ games: 1 });
 	expect(said).toHaveLength(3);
 	expect(own).toEqual([['games', true]]);
-});
-
-test('a server with table: true keeps one open table in being and names it at /table', async () => {
-	const { createTable } = await import('./table.js');
-	const quiet = { info() {}, debug() {}, warning() {}, error() {} };
-	const server = new Server({
-		port: 0,
-		exit: false,
-		logger: quiet,
-		table: true,
-		Game: createTable({ apply: state => state }),
-	});
-
-	await server.ready;
-	// Asked of the router itself: the test page's Response isn't the one Bun serves
-	const answer = await server._createDefaultRouter()(new Request('http://localhost/table'), server.httpServer);
-	const { id } = await answer.json();
-
-	expect(Object.keys(server.games)).toEqual([id]);
-	expect(server.games[id].constructor.open).toBe(true);
-	server.httpServer.stop(true);
 });

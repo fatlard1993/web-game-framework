@@ -18,7 +18,15 @@ module.exports = [
 		},
 	},
 	{
-		files: ['core/**/*', 'utils/**/*', 'bin/**/*', 'scaffold/*.js', 'examples/*/server.js', 'examples/*/build.js'],
+		files: [
+			'core/**/*',
+			'lld/**/*',
+			'utils/**/*',
+			'bin/**/*',
+			'scaffold/*.js',
+			'examples/*/server.js',
+			'examples/*/build.js',
+		],
 		languageOptions: {
 			globals: {
 				...globals.node,
@@ -36,6 +44,14 @@ module.exports = [
 		rules: {
 			'no-console': 'off',
 			'jsdoc/require-jsdoc': 'off',
+		},
+	},
+	{
+		// What the documents' claims run in: a test's helper, not the library
+		files: ['lld/**/*'],
+		rules: {
+			'jsdoc/require-param': 'off',
+			'jsdoc/require-returns': 'off',
 		},
 	},
 	{
