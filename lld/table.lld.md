@@ -40,4 +40,17 @@ The table here keeps score: an op gives someone points, and more than ten at onc
 - it is kept in the browser, through a reload, and sent when there's a table to send it to
   - new _Companion({ table: true }) captures room then await room.online() then await Subject.openTable({ apply: _Companion.score }) captures before then room.offline() then before.change({ who: "Waffles", by: 2 }) then before.leave() then Object.keys(room.game.state).length captures reached then await room.online() then await Subject.openTable({ apply: _Companion.score }) captures after then await room.until(() => !after.pending) then after.leave() -> reached === 0 && room.game.state.Waffles === 2
 
-Sent again means sent at least once. If the table took a change and the connection was lost before its answer arrived, the page can't tell, and the change is made twice. An op that sets a value comes to no harm; one that adds to it counts double.
+## A change is made once, however often it's sent
+
+A page that hears no answer can't tell whether the table took its change, so it sends it again. Each change carries an id of its own, and the table keeps the ids of the last thousand it took, saved in the same record as the state they changed.
+
+- a change the table took, whose answer was lost, isn't made again when the page sends it again
+  - new _Companion({ table: true }) captures room then await room.online() then await Subject.openTable({ apply: _Companion.score }) captures table then room.losesTheNextAnswer() then table.change({ who: "Waffles", by: 1 }) then await room.until(() => room.game.state.Waffles) then table.pending captures unanswered then await room.online() then await room.until(() => !table.pending) then table.leave() -> unanswered === 1 && room.game.state.Waffles === 1
+- nor when the server was restarted in between
+  - new _Companion({ table: true, saves: {} }) captures room then await room.server.gamesLoaded then { id: "c1", ops: [{ who: "Waffles", by: 1 }] } captures change then room.game.act(null, "ops", change) then await room.restarted({ table: true }) captures again then again.game.act(null, "ops", change) captures done -> done.ok === true && again.game.state.Waffles === 1
+- a change the table turned down isn't remembered as taken
+  - new _Companion({ table: true }) captures room then await room.server.gamesLoaded then room.game.act(null, "ops", { id: "c1", ops: [{ who: "Waffles", by: 99 }] }) then room.game.act(null, "ops", { id: "c1", ops: [{ who: "Waffles", by: 1 }] }) -> room.game.state.Waffles === 1
+- two pages of one browser, each sending what it left unsent, make it once
+  - new _Companion({ table: true }) captures room then await room.online() then await Subject.openTable({ apply: _Companion.score }) captures before then room.offline() then before.change({ who: "Waffles", by: 2 }) then before.leave() then await room.online() then await Promise.all([Subject.openTable({ apply: _Companion.score }), Subject.openTable({ apply: _Companion.score })]) captures tabs then await room.until(() => tabs.every(tab => !tab.pending)) then tabs.forEach(tab => tab.leave()) -> room.game.state.Waffles === 2
+- a change kept by a browser from before changes had ids of their own is given one // they were numbered from 1 in every browser, so two browsers' first changes would pass for one
+  - new _Companion({ table: true }) captures room then await room.online() then room.game.act(null, "ops", { id: "1", ops: [{ who: "Pickle", by: 1 }] }) then localStorage.setItem("wgf.table.pending", JSON.stringify([{ id: 1, op: { who: "Waffles", by: 2 } }])) then await Subject.openTable({ apply: _Companion.score }) captures table then await room.until(() => !table.pending) then table.leave() -> room.game.state.Waffles === 2

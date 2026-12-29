@@ -44,7 +44,7 @@ It shows on this page at once, before the server has heard of it. Then:
 
 - **Taken:** every page is sent the new state.
 - **Turned down:** it's taken back, and the page says why.
-- **No answer:** it's kept in the browser and sent again when the connection is back.
+- **No answer:** it's kept in the browser and sent again when the connection is back. If the table had taken it after all, it isn't made twice.
 
 So `apply` must return a new state rather than change the one it's given, and give the same answer on both sides: no clock and no dice in it. Put those in the change itself.
 

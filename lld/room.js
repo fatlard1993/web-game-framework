@@ -377,6 +377,22 @@ export default class Room {
 		);
 	}
 
+	/** The network goes just as the next action has been done, before its answer or anything it changed is sent */
+	losesTheNextAnswer() {
+		const { game } = this;
+		const { act } = game;
+
+		game.act = (...asked) => {
+			delete game.act;
+
+			const answer = act.apply(game, asked);
+
+			this.offline();
+
+			return answer;
+		};
+	}
+
 	/** The browser's page with no network */
 	offline() {
 		browser.room = null;

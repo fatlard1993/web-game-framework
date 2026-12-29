@@ -1,3 +1,5 @@
+import { simpleId } from '../utils/identifiers.js';
+
 import { act } from './actions.js';
 import enterGame from './enterGame.js';
 import socket from './socket.js';
@@ -6,9 +8,15 @@ import socket from './socket.js';
 const PENDING = 'wgf.table.pending';
 const NO_ANSWER = 'No answer from the game';
 
+// The table knows a change sent again by it
+const changeId = () => simpleId(16);
+
 const load = () => {
 	try {
-		return JSON.parse(localStorage.getItem(PENDING) ?? '[]');
+		// Kept by a version that numbered them from 1 in every browser: one's 1 would pass for another's
+		return JSON.parse(localStorage.getItem(PENDING) ?? '[]').map(entry =>
+			typeof entry.id === 'string' ? entry : { ...entry, id: changeId() },
+		);
 	} catch {
 		return [];
 	}
@@ -26,7 +34,8 @@ const keep = pending => {
  * Opens the server's open table (createTable, `table: true`) on this page: `onState(state)` hears the table as this
  * page sees it, the server's state with this page's own ops not yet taken applied over it, so a change shows the
  * moment it's made. An op the table turns down is taken back (and said, as any refused action is); one that got no
- * answer (offline) is kept in this browser and sent again when the connection is back.
+ * answer (offline) is kept in this browser and sent again when the connection is back, and made once if the table had
+ * taken it after all.
  * @example
  * const table = await openTable({ apply, onState: state => draw(state) });
  * table.change({ kind: 'score', who: 'Ana', by: 1 });
@@ -45,7 +54,6 @@ export const openTable = async ({ apply, onState } = {}) => {
 
 	let server = {};
 	let pending = load();
-	let next = Math.max(0, ...pending.map(({ id }) => id)) + 1;
 
 	// An op apply turns down isn't drawn; it's still sent, for the server to answer and say why
 	const applied = (state, { op }) => {
@@ -67,7 +75,7 @@ export const openTable = async ({ apply, onState } = {}) => {
 	const send = async entry => {
 		asked.add(entry);
 
-		const answer = await act('ops', { ops: [entry.op] });
+		const answer = await act('ops', { id: entry.id, ops: [entry.op] });
 
 		asked.delete(entry);
 		if (answer.ok || answer.error !== NO_ANSWER) settle(entry);
@@ -93,7 +101,7 @@ export const openTable = async ({ apply, onState } = {}) => {
 		 * @param {object} op - The change, as apply takes it
 		 */
 		change: op => {
-			const entry = { id: next++, op };
+			const entry = { id: changeId(), op };
 
 			pending.push(entry);
 			keep(pending);
