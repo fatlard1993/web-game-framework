@@ -1,110 +1,113 @@
-# UI Components (Optional)
+# UI options
 
-The lobby and the pieces of a game's screens, imported and given options. They depend on:
-
-- `@vanilla-bean/components` for UI primitives
-- Client-side routing (hash-based)
-- Specific API structure
-
-## The lobby's logic, apart from its drawing
-
-The list of games, its live updates, this browser's seat in each and a load that failed are `watchGames` from `@vanilla-bean/web-game-framework/client`, and joining is `joinAndPlay`: a game whose lobby is a shape of its own builds it on those rather than copying these views. `GameTiles` and `Hub` are two drawings of it.
-
-## What's Included
-
-### Layout Components
-
-- [View.js](layout/View.js) - Base view with toolbar + body
-- [Toolbar.js](layout/Toolbar.js) - Top navigation bar
-- [Body.js](layout/Body.js) - Content area; set `Body.backgroundImage` at startup for a parallax background behind every view
-
-### Watch Screen
-
-- [QRCode.js](QRCode.js) - A canvas drawing a QR code of `src`, for a watch screen's join link
-
-### GameRoom Components
-
-- [GameTiles.js](GameRoom/GameTiles.js) - The games as tiles, picture first: play or join with no form, watch, a bin pressed twice, and `tile(game)` for a game's own content
-- [Hub.js](GameRoom/Hub.js) - Game list/lobby; `tiles: true` draws GameTiles
-- [Join.js](GameRoom/Join.js) - Join existing game; `quick: true` joins with no form
-- [Create.js](GameRoom/Create.js) - Create new game
-- [ExitDialog.js](GameRoom/ExitDialog.js) - Leaving a game, for a play view's toolbar; `beforeExit` can keep the player in, `endLabel` adds ending it for everyone
-
-## Usage Patterns
+Every view of the lobby and piece of a screen, with the options each takes. [Getting players in](../docs/LOBBY.md) and [The page](../docs/THE_PAGE.md) show them at work.
 
 ```js
-import { Hub, Join, Create, GameTiles } from '@vanilla-bean/web-game-framework/ui/GameRoom';
+import { GameTiles, Hub, JoinCard, Stage } from '@vanilla-bean/web-game-framework/ui';
 ```
 
-They assume you have:
+They are drawn with [@vanilla-bean/components](https://github.com/fatlard1993/vanilla-bean-components) and take its theme. The lobby's views expect the server to have [`basicGameRoutes`](../docs/THE_GAME.md#the-server), and the page to have a router on the address's hash (`#/hub`).
 
-- `@vanilla-bean/components` installed
-- API routes matching the expected structure
-- Hash-based routing (#/hub, #/join/:id, etc.)
+All of it is optional. The logic is apart from the drawing, in `watchGames`, `joinAndPlay` and the rest of the client, so a lobby of a different shape is built on those rather than by copying these.
 
-## Required API Structure
+## The lobby
 
-If using these components directly, your server needs these routes:
+`paths` on any of these names the addresses that differ from the framework's (`start`, `hub`, `create`, `join`, `play`, `watch`): `paths: { hub: '/lobby' }`.
 
-```
-GET  /games           # List all games
-GET  /games/:id       # Get game details
-POST /games           # Create new game
-POST /games/:id/join  # Join game
-POST /games/:gameId/:playerId/exit  # Exit game (ExitDialog)
-DELETE /games/:id     # Delete game (GameTiles' bin, ExitDialog's endLabel)
-```
+### Hub
 
-## Customization Points
+The list of games, with a bar to make one.
 
-Every screen's path is in one map, `paths` from `@vanilla-bean/web-game-framework/client` (`start`, `hub`, `create`, `join`, `play`, `watch`), with `href(path, params)` to fill one in: a game's router keys its views by these, and the lobby's links build from them. A game whose paths differ gives Hub, Join, Create and GameInfoDialog the ones that differ as their `paths` option (`paths: { hub: '/lobby' }`).
+| Option | What it does |
+| --- | --- |
+| `tiles` | `true` draws [GameTiles](#gametiles) instead of a list; an object is their options |
+| `watch` | `false` leaves out Watch, for a game with no watch screen |
+| `noGamesMessage` | What an empty list says |
+| `buttons` | The buttons' words: `{ linkText, infoText, joinText, watchText }` |
+| `toolbar` | `{ heading, left, createText, createHref }` |
+| `popoverOptions` | Options for what Show info opens, such as `infoRows: game => [...]` |
+| `containerComponent` | A component of your own around the list, given `gamesFoundText` (or `gamesFoundTextFn(count)`), and `noGamesText` when it's empty |
 
-Each component accepts options for customization:
+### GameTiles
 
-**Hub.js**:
+The games as cards. Joining needs no form: a player takes the name this browser had last, or an animal's.
 
-- `containerComponent` - Custom wrapper for game list
-- `noGamesText` - Message when no games exist
-- `buttons` - Customize button labels
-- `watch` - `false` leaves out each game's Watch link, for a game with no watch screen
-- `paths` - The paths that differ from the framework's; `toolbar.createHref` still sets the create link alone
+| Option                       | What it does                                                   |
+| ---------------------------- | -------------------------------------------------------------- |
+| `tile`                       | `game => content`, something of the game's own on its card     |
+| `onPlay`                     | `game => ...`, in place of playing or joining                  |
+| `watch`, `bin`               | `false` leaves out Watch, or the bin (which takes two presses) |
+| `emptyTitle`, `emptyMessage` | What an empty list says                                        |
+| `games`                      | The games to show, in place of following the server's list     |
 
-**Join.js**:
+### Join
 
-- `formInputs` - Form field configuration
-- `containerComponent` - Custom wrapper
-- `playUrl` - Where to redirect after joining; the play path by default
-- `backHref` - Where Back goes, and a game that's gone; the hub by default (`toolbar.backHref` too)
-- `paths` - The paths that differ from the framework's
+| Option | What it does |
+| --- | --- |
+| `gameId` | The game. The router fills it in from the address |
+| `quick` | `true` joins at once, with no form |
+| `formInputs` | The form's fields. Only `name` reaches [the built-in join route](../docs/LOBBY.md#what-joining-carries) |
+| `playUrl` | Where to go once in; the play screen by default |
+| `backHref` | Where Back goes, and a game that's gone; the hub by default |
+| `toolbar` | `{ heading, backText, joinText }` |
+| `containerComponent` | A component of your own around the form, given `containerText` or `containerTextProvider(game)` |
 
-**Create.js**:
+### Create
 
-- `formInputs` - Form field configuration
-- `containerComponent` - Custom wrapper
-- `paths` - The paths that differ from the framework's: Back, and the new game's join
+| Option               | What it does                                                   |
+| -------------------- | -------------------------------------------------------------- |
+| `formInputs`         | The form's fields. All of them become the game's `options`     |
+| `toolbar`            | `{ heading, backText, backHref, createText }`                  |
+| `containerComponent` | A component of your own around the form, given `containerText` |
 
-**ExitDialog.js** (a `Dialog`; `header` defaults to "Exit this game?"):
+Extend it and write `createBody()` to change what's sent.
 
-- `gameId`, `playerId` - Whose exit to send (`POST /games/:gameId/:playerId/exit`); without both, read from `gameContext`
-- `label` - The "Remove me from the game" checkbox, ticked to start
-- `confirmLabel` - The confirming button, after Cancel; defaults to "Exit"
-- `onExit` - Called after the removal and before leaving, maybe async (stop the music)
-- `hubUrl` - Where the player goes; defaults to the hub's path
+### ExitDialog
 
-A removal that fails shows the server's reason in a Notify, and the player still leaves.
+Asks whether to leave the game: `new ExitDialog({ gameId, playerId })`.
 
-```js
-new Button({
-	content: 'Exit',
-	onPointerPress: () => new ExitDialog({ gameId, playerId }),
-});
-```
+| Option               | What it does                                                  |
+| -------------------- | ------------------------------------------------------------- |
+| `gameId`, `playerId` | Whose seat to give up; the game this page is on by default    |
+| `label`              | The checkbox, ticked to begin with: "Remove me from the game" |
+| `confirmLabel`       | The button that leaves: "Exit"                                |
+| `endLabel`           | Adds a button that ends the game for everyone                 |
+| `beforeExit`         | Runs first; return `false` to stay                            |
+| `onExit`             | Runs once the seat is given up, before leaving                |
+| `hubUrl`             | Where the player goes; the hub by default                     |
 
-## When NOT to Use These
+If the seat can't be given up, a notice says why and the player still leaves.
 
-- Your game doesn't need a lobby
-- You're using a different UI framework (React, Vue, etc.)
-- You want significantly different UX
-- You're building a single-player game
+## A game's screen
 
-In these cases, use the core framework (Server, Game, socket) and build your own UI from scratch.
+### Stage
+
+The play area, filling the room it's given. `stage.context` draws in CSS pixels, `stage.width` by `stage.height`, and `stage.toBoard(event)` is where a pointer is on it.
+
+| Option     | What it does                                                                          |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `onResize` | `({ width, height, ratio, context }) => ...`, at first and on each change: draw again |
+
+### JoinCard
+
+A QR code a phone on the same network can open, and its address.
+
+| Option   | What it does                               |
+| -------- | ------------------------------------------ |
+| `gameId` | The game to join                           |
+| `size`   | The code's width in pixels, 240 by default |
+
+`QRCode` is the code alone: `new QRCode({ src, qrCodeConfig: { width: 256 } })`.
+
+### SoundToggle
+
+A mute button for what `createSound` made.
+
+| Option  | What it does                         |
+| ------- | ------------------------------------ |
+| `sound` | The sound                            |
+| `icons` | `{ on, off }`, in place of 🔊 and 🔇 |
+
+### View, Toolbar and Body
+
+A screen with a bar along the top: extend `View`, pass it `toolbar: { heading, left, right }`, and add to `this._body`. Set `Body.backgroundImage` once at startup for a slowly drifting picture behind every view.

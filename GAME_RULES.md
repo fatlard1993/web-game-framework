@@ -18,7 +18,7 @@ Server (`@vanilla-bean/web-game-framework`):
 - Time: `every(ms, tick)` for a loop and `after(ms, then)` for a fuse or a respawn, both stopped when the game is deleted. A deleted game broadcasts nothing.
 - Who's here: `onPresence(id, online)` hears a page open or close; `people()` is who's here; `addPlayer(name, { bot: true })` is a computer player, always here; `watchers` (in every view) counts the pages watching, and `onWatchers(count)` hears it change.
 - Saves: `static version` and `migrations` keep old saves loading, `static transient` names state never saved, and `dataPath('file.json')` is where a file of the game's own goes.
-- `static events` lists what the game broadcasts; in development another is said.
+- `static events` lists what the game broadcasts; in development, with the server's `verbosity` at 2, another is said.
 - `createTable({ apply })` with `Server({ table: true })` is one shared table anyone's page changes, with no seats (a scoreboard, a library, a tool).
 
 Page (`@vanilla-bean/web-game-framework/client`):

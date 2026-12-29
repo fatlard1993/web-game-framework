@@ -1,492 +1,142 @@
-# Getting Started
+# Getting started
 
-This guide walks you through building your first multiplayer web game with @vanilla-bean/web-game-framework. The framework is designed for incremental adoption - start simple and add complexity as needed.
+This goes from nothing to a game with a rule you wrote. It needs [Bun](https://bun.sh), and takes a terminal, an editor and, for the good part, a phone on the same Wi-Fi.
 
-## Table of Contents
+## Make a game
 
-- [Installation](#installation)
-- [Your First Server](#your-first-server)
-- [Adding Game State](#adding-game-state)
-- [Client-Side Connection](#client-side-connection)
-- [Using EventRouter](#using-eventrouter)
-- [Adding Persistence](#adding-persistence)
-- [Building a Lobby UI](#building-a-lobby-ui)
-- [Next Steps](#next-steps)
-
-## Installation
-
-```bash
-# Using Bun (recommended)
-bun add @vanilla-bean/web-game-framework
-
-# Using npm
-npm install @vanilla-bean/web-game-framework
+```sh
+bunx --package @vanilla-bean/web-game-framework new-game moon-game --title "Moon Game"
+cd moon-game
+bun install
+bun run dev
 ```
 
-## Your First Server
+The folder has to be new or empty. `--title` is what players see; `--description` and `--color` set the rest of its face: the page, the web manifest, the icon and its README. Leave them out and it takes a color from its name.
 
-Create a minimal multiplayer server (`server.js`):
+Open http://localhost:3000, or the port the terminal names if that one was busy. Pick an animal, press Play, and catch stars with the arrow keys or by holding the mouse where you want to go.
+
+Now press ➕👫 and scan the code with a phone. Both of you are in the same field.
+
+![A dialog over the game with a QR code, and under it the address it opens](img/join-card.png)
+
+If the phone can't open it, the computer's firewall is the usual reason: it has to let the port in.
+
+While `bun run dev` runs, saving a file rebuilds the page and reloads every open browser, phones too.
+
+## What's in it
+
+| File | What it's for |
+| --- | --- |
+| `rules.js` | What the game is: the field, the speeds, how a tick moves things on. The server and the page both import it, so they can't disagree |
+| `Game.js` | One running game, on the server: its state, what a player can do, what each page is sent |
+| `Game.test.js` | The rules, tested without a browser: `bun test` |
+| `server.js` | The server, a few lines you'll rarely touch |
+| `client/index.js` | Which view each address shows |
+| `client/Start.js` | The first screen |
+| `client/Play.js` | The game as a player sees it |
+| `CLAUDE.md` | The same map for Claude Code, which also reads the framework's [GAME_RULES.md](../GAME_RULES.md) through it |
+
+The framework's own lobby is there as well, at `/#/hub`, for more than one game at a time.
+
+## Add a rule
+
+Let's have players cheer: press space and 🎉 shows beside your animal, on everyone's screen, for a second and a half. It goes through every part of a game once.
+
+**The rule**, at the end of `rules.js`:
 
 ```js
-import { Server } from '@vanilla-bean/web-game-framework';
-
-const server = await new Server({ port: 3000 }).ready;
-
-console.log(`Server running at ${server.url}`);
-console.log(`WebSocket available at ws://localhost:3000/ws`);
+/** How long a cheer shows, in ms */
+export const CHEER_MS = 1500;
 ```
 
-Run the server:
-
-```bash
-bun server.js
-```
-
-**What's Happening:**
-
-- `Server` creates a Bun HTTP server with WebSocket support
-- WebSocket upgrade handled automatically at `/ws`
-- Client connections tracked automatically
-- Broadcasting available via `server.socketBroadcast()`
-
-**Add custom routes (optional):**
+**What a player can do**, in `Game.js`. Import `CHEER_MS` beside `TICK_MS`, then add an action:
 
 ```js
-const router = server => request => {
-	const url = new URL(request.url);
+actions = {
+	cheer(player) {
+		if (this.state.cheering[player.id]) refuse('You are already cheering');
 
-	if (url.pathname === '/health') {
-		return new Response('OK');
-	}
-
-	return new Response('Not Found', { status: 404 });
+		this.state.cheering[player.id] = true;
+		this.after(CHEER_MS, () => {
+			delete this.state.cheering[player.id];
+			this.publish();
+		});
+	},
+	// steer(...) stays as it is
 };
-
-const server = new Server({
-	port: 3000,
-	router, // Custom routes
-});
 ```
 
-## Adding Game State
+Every page is sent the game again after an action, by itself. The end of the cheer isn't an action, it's time passing, so that one calls `publish()`.
 
-A game's state, what players can do with it, and what each page is shown (`MyGame.js`):
+**Where it's kept.** Still in `Game.js`, start it empty in the constructor, beside `this.state.caught = []`:
 
 ```js
-import { Game, refuse } from '@vanilla-bean/web-game-framework';
+this.state.cheering = {};
+```
 
-export default class MyGame extends Game {
-	// Raise it when `state` changes shape, with a migration to bring old saves up to date
-	static version = 1;
-	static migrations = {};
+A cheer isn't worth saving, so name it among what's never written to disk:
 
-	constructor(options) {
-		super(options);
-		this.state = options.saveState?.state ?? { score: 0, round: 1 };
-	}
+```js
+static transient = ['headings', 'caught', 'cheering'];
+```
 
-	// act('addPoints', { points: 2 }) from a player's page runs this as that page's player; every page in the game is
-	// sent its view after. refuse() turns an action down, and the page is told why.
-	actions = {
-		addPoints(player, { points = 1 } = {}) {
-			if (!Number.isInteger(points) || points < 1) refuse('Points are whole numbers');
-			this.state.score += points;
-			this.state.lastScorer = player.name;
-		},
-		nextRound() {
-			this.state.round += 1;
-		},
+**What pages are sent.** This game's view is what it saves, plus what it adds by name, so add it:
+
+```js
+viewFor() {
+	return {
+		state: this.savedState(),
+		caught: this.state.caught,
+		cheering: this.state.cheering,
+		players: this.toClient().players,
 	};
-
-	// What each page is sent: everything here; per player for a game with secrets
-	viewFor(playerId) {
-		return { state: this.state, players: this.toClient().players, me: playerId };
-	}
-
-	toSaveState() {
-		return { ...super.toSaveState(), state: this.state };
-	}
 }
 ```
 
-Update `server.js`:
+**Showing it**, in `client/Play.js`. Space is already the main action of the framework's controls; have it cheer:
 
 ```js
-import { Server, basicGameRoutes } from '@vanilla-bean/web-game-framework';
-import MyGame from './MyGame.js';
-
-const routes = basicGameRoutes();
-
-new Server({
-	port: 'auto', // PORT, else the port this game had last, else 3000, else any free one
-	Game: MyGame,
-	database: './data/games.json',
-	router: server => request => routes(request, server),
-	static: true, // the built page for whatever the routes leave
-});
+const input = createInput({ onPress: name => name === 'action' && act('cheer') });
 ```
 
-**What's Happening:**
-
-- `actions` are what players can do; each runs as the player whose page sent it, never one a message claims
-- After an action the game publishes: every page open on it is sent `viewFor(its player)`, and pages on other games nothing
-- A game that changes on its own (a loop: `this.every(50, () => this.tick())`) calls `this.publish()` after a change
-- Saves land within two seconds of a change and on the way out; `version` and `migrations` keep old saves loading
-
-## Client-Side Connection
-
-The page opens the game and acts in it (`client.js`):
+A phone has no space bar, so put a button in the bar, before the `SoundToggle`:
 
 ```js
-import { act, createGame, enterGame, joinGame } from '@vanilla-bean/web-game-framework/client';
-
-// Make a game and join it (joining keeps this player's secret in the browser)
-const { body: game } = await createGame({ body: { name: 'Everyone' } });
-const { body: me } = await joinGame(game.id, { body: { name: 'Ada' } });
-
-localStorage.setItem(game.id, me.id);
-
-const { leave } = await enterGame(game.id, {
-	onState: view => {
-		document.getElementById('score').textContent = view.state.score;
-		document.getElementById('round').textContent = view.state.round;
-	},
-});
-
-document.getElementById('add-points').onclick = () => act('addPoints', { points: 1 });
-document.getElementById('next-round').onclick = () => act('nextRound');
-window.addEventListener('beforeunload', leave);
+new Button({ textContent: '🎉', title: 'Cheer', onPointerPress: () => act('cheer') }),
 ```
 
-Create a simple HTML file (`index.html`):
-
-```html
-<!DOCTYPE html>
-<html lang="en">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>My Game</title>
-		<script type="module" src="./client.js"></script>
-	</head>
-	<body>
-		<h1>My Multiplayer Game</h1>
-		<p>Score: <span id="score">0</span> Round: <span id="round">1</span></p>
-		<button id="add-points">Add Points</button>
-		<button id="next-round">Next Round</button>
-	</body>
-</html>
-```
-
-**What's Happening:**
-
-- `enterGame` tells the server which game and player this page is (so the player shows as here), and calls `onState` with each view the server sends, after a lost connection too
-- `act` sends an action and resolves to `{ ok }` or `{ ok: false, error }`, showing a refusal as a notice
-- For a game with controls, `createInput` (keys, touch, pointer), `createSound` (effects and music), and the `Stage` and `JoinCard` from the UI save writing your own: see the scaffold's `client/Play.js`
-
-## EventRouter Features
-
-For a game's own broadcasts beyond its views, the EventRouter (`this.events` on a Game, `createClientEventRouter` on a page) routes them with validation, throttling and middleware:
-
-**Validation:**
+And in `draw`, where each player's animal is drawn:
 
 ```js
-this.events.defineEvent('player:move', {
-	validate: data => data.playerId && data.position,
-	throttle: 50, // Prevent spam
-});
-```
-
-**Middleware:**
-
-```js
-import { createValidationMiddleware } from '@vanilla-bean/web-game-framework/client';
-
-router.use(
-	createValidationMiddleware({
-		requiredFields: ['id', 'update'],
-	}),
+context.fillText(
+	view.cheering[player.id] ? `${player.name}🎉` : player.name,
+	left + spot.x * factor,
+	top + spot.y * factor,
 );
 ```
 
-**Wildcards:**
+Press space, then press it again at once: the second is turned down, and the page says so in the words you gave `refuse`.
+
+**A test**, in `Game.test.js`, with no server and no browser:
 
 ```js
-router.on('player:*', (data, context) => {
-	console.log(`[Event] ${context.eventName}`);
+test('a cheer shows to everyone, and only one at a time', () => {
+	const game = newGame();
+	const fox = game.addPlayer('🦊');
+
+	expect(game.act(fox.id, 'cheer')).toEqual({ ok: true });
+	expect(game.viewFor(fox.id).cheering).toEqual({ [fox.id]: true });
+	expect(game.act(fox.id, 'cheer')).toEqual({ ok: false, error: 'You are already cheering' });
+	game.dispose();
 });
 ```
 
-**API:** `on()`, `once()`, `off()`, `defineEvent()`, `use()`, `emit()`. See [EventRouter.js](../core/EventRouter.js) for full details.
+## Make it yours
 
-## Adding Persistence
+Most games replace `rules.js`, then the state and actions in `Game.js`, then `Play.js`, and keep the rest. Good next reads:
 
-Add automatic save/load with the Database module. Update `MyGame.js`:
+- [The game, on the server](THE_GAME.md), for hidden hands, turns with a clock, and computer players.
+- [The page](THE_PAGE.md), for controls, sound and phones.
+- [What makes it feel good](../GAME_RULES.md), a short list of what players asked for over and over.
 
-```js
-import { Game } from '@vanilla-bean/web-game-framework';
-
-export default class MyGame extends Game {
-	constructor(options) {
-		super(options);
-
-		// Restore saved state or use defaults
-		this.score = options.saveState?.score || 0;
-		this.round = options.saveState?.round || 1;
-		this.status = options.saveState?.status || 'waiting';
-	}
-
-	toClient() {
-		return {
-			...super.toClient(),
-			score: this.score,
-			round: this.round,
-			status: this.status,
-		};
-	}
-
-	// Customize what data is persisted
-	toSaveState() {
-		return {
-			...super.toSaveState(),
-			score: this.score,
-			round: this.round,
-			status: this.status,
-		};
-	}
-
-	// Game methods automatically trigger save() via broadcast()
-	startRound() {
-		this.status = 'playing';
-		this.broadcast('roundStarted', { round: this.round });
-		// broadcast() calls save() automatically
-	}
-
-	incrementScore(points = 1) {
-		this.score += points;
-		this.broadcast('scoreUpdated', {
-			score: this.score,
-			round: this.round,
-		});
-		// broadcast() calls save() automatically
-	}
-
-	endRound() {
-		this.round++;
-		this.status = 'waiting';
-		this.broadcast('roundEnded', {
-			round: this.round,
-			finalScore: this.score,
-		});
-		// broadcast() calls save() automatically
-	}
-
-	// For non-broadcast updates, call save() manually
-	updateScore(newScore) {
-		this.score = newScore;
-		this.save(); // Manually trigger save
-	}
-}
-```
-
-Update `server.js` to add database:
-
-```js
-import { Server, Game, Database } from '@vanilla-bean/web-game-framework';
-import MyGame from './MyGame.js';
-
-// Initialize database
-const database = new Database({
-	filePath: './data/games.json',
-	onReady: db => {
-		console.log('Database ready!');
-		console.log('Loaded games:', Object.keys(db.data.games || {}).length);
-	},
-});
-
-const router = server => request => {
-	const url = new URL(request.url);
-
-	if (url.pathname === '/health') {
-		return new Response('OK', {
-			headers: { 'Content-Type': 'text/plain' },
-		});
-	}
-
-	// Get all games
-	if (url.pathname === '/api/games' && request.method === 'GET') {
-		const games = Object.values(server.games).map(game => game.toClient());
-		return Response.json(games);
-	}
-
-	// Create new game
-	if (url.pathname === '/api/games' && request.method === 'POST') {
-		const game = new MyGame({ server, name: 'New Game' });
-		return Response.json(game.toClient());
-	}
-
-	return new Response('Not Found', { status: 404 });
-};
-
-const server = new Server({
-	port: 3000,
-	Game: MyGame,
-	database, // Add database
-	router,
-	verbosity: 3,
-});
-
-// Games are automatically loaded from database once listening
-await server.ready;
-
-console.log(`Server running at ${server.url}`);
-```
-
-Create the data directory:
-
-```bash
-mkdir -p data
-```
-
-**What's Happening:**
-
-- `Database` provides JSON file persistence with lowdb
-- `toSaveState()` customizes what data is saved
-- `save()` is called after every broadcast and publish, writing within `Game.SAVE_WITHIN_MS` (2 seconds) however busy the game
-- Games are automatically loaded on server startup if database has saved state
-- `onReady` callback fires when database finishes loading
-
-## Building a Lobby UI
-
-The framework's lobby is imported and given options; a lobby of a shape of its own is built on `watchGames` and `joinAndPlay` from the client rather than by copying these views:
-
-```js
-import { Hub, Join, Create } from '@vanilla-bean/web-game-framework/ui/GameRoom';
-
-// Hub shows list of games
-new Hub({
-	appendTo: document.body,
-});
-
-// Join lets players join an existing game
-new Join({
-	gameId: 'abc123',
-	appendTo: document.body,
-});
-
-// Create lets players create new games
-new Create({
-	appendTo: document.body,
-});
-```
-
-**Requirements for direct import:**
-
-- `@vanilla-bean/components` installed
-- API routes: `/games`, `/games/:id`, `/games/:id/join`
-- Hash-based routing: `#/hub`, `#/join/:id`, `#/create`
-
-### Customizing UI Components
-
-When you copy components, customize them for your game:
-
-```js
-// client/ui/GameRoom/Hub.js (customized)
-import { Component, GET, styled } from '@vanilla-bean/components';
-
-const GameCard = styled(
-	Component,
-	({ colors }) => `
-	/* Your custom styles */
-	background: ${colors.darker(colors.gray)};
-	padding: 20px;
-	border-radius: 8px;
-
-	/* Add game-specific styling */
-	.player-count {
-		color: ${colors.green};
-		font-weight: bold;
-	}
-`,
-);
-
-export default class Hub extends Component {
-	constructor(options = {}) {
-		super({
-			tag: 'div',
-			className: 'game-hub',
-			...options,
-		});
-
-		this.loadGames();
-	}
-
-	async loadGames() {
-		const { body: games } = await GET('/api/games');
-
-		// Clear existing content
-		this.empty();
-
-		// Render game list with your custom layout
-		games.forEach(game => {
-			new GameCard({
-				append: [
-					new Component({ tag: 'h3', textContent: game.name }),
-					new Component({
-						tag: 'p',
-						className: 'player-count',
-						textContent: `${game.players.length} players`,
-					}),
-					// Add game-specific info
-					new Component({
-						tag: 'p',
-						textContent: `Score: ${game.score} | Round: ${game.round}`,
-					}),
-					new Component({
-						tag: 'button',
-						textContent: 'Join',
-						onPointerPress: () => (window.location.hash = `#/join/${game.id}`),
-					}),
-				],
-				appendTo: this,
-			});
-		});
-	}
-}
-```
-
-## Next Steps
-
-Now that you have a working multiplayer game:
-
-### Learn More
-
-- **[Source Code](../core/)** - All modules have JSDoc comments
-- **[EventRouter](../core/EventRouter.js)** - Event routing API
-- **[UI Components](../ui/README.md)** - Reference lobby components
-- **[Examples](../examples/)** - Working examples
-
-### Add Features
-
-- **Validation** - Use `validateBroadcastData()` hook to validate game actions
-- **Authorization** - Add player authentication and game ownership
-
-### Deploy Your Game
-
-```bash
-# Build for production
-bun build server.js --target=bun --outfile=dist/server.js
-
-# Run in production
-NODE_ENV=production bun dist/server.js
-```
-
-### Join the Community
-
-- Report issues: [GitHub Issues](https://github.com/fatlard1993/web-game-framework/issues)
-- Share your game in discussions
-- Contribute improvements back to the framework
-
----
-
-**Happy game building!** 🎮
+To call it something else later, `bunx rename-game "Star Catchers"` in its folder changes the title everywhere it shows. After moving to a newer framework, `bunx upgrade-game` brings the game's own files up to how a new one is made, touching only what's missing.

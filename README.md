@@ -1,169 +1,125 @@
 # web-game-framework
 
-Multiplayer web games on Bun and WebSockets: a server that holds each game's state and sends every page its own view of it, the client kits a game's pages are built from, and a lobby. Built on [`@vanilla-bean/components`](https://github.com/fatlard1993/vanilla-bean-components).
+Multiplayer web games that people join from the phone in their hand. You write the rules once, on a [Bun](https://bun.sh) server; the framework sends each page its own view of the game over a WebSocket, and brings the lobby, the join codes, the controls, the sound and the saves.
 
-![The lobby Hub: a top bar with Create Game, and a row per game with Share, Info, Join and Watch and its player count](./docs/img/hub.png)
+<p align="center"><a href="https://fatlard1993.github.io/web-game-framework/"><img src="docs/img/read-the-docs.svg" alt="Read the docs at fatlard1993.github.io/web-game-framework" width="400"></a></p>
 
-How a game on the framework is written, its kits in a page, and what makes one feel good is [GAME_RULES.md](./GAME_RULES.md), shipped with the package: a game's `CLAUDE.md` imports it, so it is as current as the version the game pins. This README is the reference.
+![Doodle Duel in the middle of a turn. A TV shows a half-guessed drawing of a rocket, the three players and their wrong guesses; one phone has the drawing and its pens, the other a keyboard with "rock" typed so far](docs/img/playing.png)
 
-## Contents
+That is [Doodle Duel](https://github.com/fatlard1993/doodle-duel), one of the [games made with it](docs/EXAMPLES.md): one game on the server, and three pages that each show something different of it.
 
-- [Installation](#installation)
-- [A new game](#a-new-game)
-- [The server](#the-server)
-- [The page](#the-page)
-- [The lobby](#the-lobby)
-- [A TV and an open table](#a-tv-and-an-open-table)
-- [UI](#ui)
-- [Hosting: status and builds](#hosting-status-and-builds)
-- [Advanced: EventRouter and broadcasts](#advanced-eventrouter-and-broadcasts)
-- [Development](#development)
+## Start a game
 
-## Installation
+With [Bun](https://bun.sh) installed:
 
-```bash
-bun add @vanilla-bean/web-game-framework @vanilla-bean/components
+```sh
+bunx --package @vanilla-bean/web-game-framework new-game moon-game --title "Moon Game"
+cd moon-game
+bun install
+bun run dev
 ```
 
-The component library is a peer: a game has it at least at the version in the framework's `peerDependencies`. Bun runs the server; the pages target the last two versions of Chrome, Edge, Firefox and Safari.
+Open http://localhost:3000, or the port the terminal names if that one was busy. What you have is already a game: everyone is an animal in one field, catching stars. The ➕👫 button shows a code, and a phone on the same Wi-Fi that scans it is in.
 
-## A new game
+![The new game: its first screen on a phone, eight animals to pick from and a Play button; and the game on a phone held sideways, a fox, a frog and an octopus among the stars with their scores along the top](docs/img/new-game.png)
 
-```bash
-bunx new-game ~/Projects/moon-game --title "Moon Game"
-cd ~/Projects/moon-game && bun install && bun run dev
-```
+[Getting started](docs/GETTING_STARTED.md) goes from there to a rule of your own.
 
-`scaffold/` is a small real-time game, catch the stars, written the way a game on the framework should be: its rules in one file shared by server and page, a `Game` with a loop, actions and versioned saves, a `Play` view on a full-screen `Stage` with `createInput` and `createSound`, a watch view, a join card, a test, an icon, and a `CLAUDE.md` that imports GAME_RULES.md. `new-game` copies it into an empty folder and fills in its face: `--title`, `--description` and `--color` go into its page title, web manifest, icon and README, which are what a browser, a phone's home screen and [web-game-mother-hub](https://github.com/fatlard1993/web-game-mother-hub)'s card show; `--framework` and `--vbc` set the dependency specs, `--name` the package name.
+## How it works
 
-Two more commands keep games current:
-
-- `rename-game "<title>" [folder]` gives a game a new title everywhere it shows: its page, manifest, README, CLAUDE.md and `package.json`'s `webGame`.
-- `upgrade-game [folder]` brings a game made from an older scaffold up to how a new one is made (the GAME_RULES import, the `webGame` entry, `--watch`, the component library's floor), each only when missing, so it can run on every game at each release.
-
-## The server
+The truth of a game is one object on the server. A player's page asks it to do something, and every page on the game is sent what it should show next.
 
 ```js
-import { Server, Game, basicGameRoutes, refuse } from '@vanilla-bean/web-game-framework';
+// Game.js, on the server
+import { Game, refuse } from '@vanilla-bean/web-game-framework';
 
-class Catch extends Game {
-	static version = 2; // saves from version 1 are migrated before the constructor reads them
-	static migrations = { 2: save => (save.state.stars ??= []) };
-	static transient = ['headings']; // never saved
-	static events = ['caught']; // what it broadcasts; in development another is said
-
-	constructor(options) {
-		super(options);
-		this.state = options.saveState?.state ?? { stars: [], headings: {} };
-		this.every(50, () => this.tick()); // stopped when the game is deleted
-	}
+export default class Quiz extends Game {
+	state = { answers: {} };
 
 	actions = {
-		steer(player, { x, y } = {}) {
-			if (!Number.isFinite(x) || !Number.isFinite(y)) refuse('Steer with a direction');
-			this.state.headings[player.id] = { x, y };
+		answer(player, { choice } = {}) {
+			if (this.state.answers[player.id]) refuse('You already answered');
+			this.state.answers[player.id] = choice;
 		},
 	};
 
-	viewFor(playerId, { first }) {
-		return { state: this.savedState(), players: this.toClient().players, watchers: this.watchers };
-	}
-
-	toSaveState() {
-		return { ...super.toSaveState(), state: this.savedState() };
+	// Each page sees who has answered, and only its own player's answer
+	viewFor(playerId) {
+		return { answered: Object.keys(this.state.answers), mine: this.state.answers[playerId] };
 	}
 }
-
-const routes = basicGameRoutes();
-
-new Server({
-	port: 'auto',
-	Game: Catch,
-	database: './data/games.json',
-	router: server => request => routes(request, server),
-	static: true,
-});
 ```
-
-**Actions and views.** A page acts with `act(name, data)`; the server runs `actions[name](player, data)` as the page's player (a page can't claim another) and then `publish()`es: every page open on the game is sent its own `viewFor(playerId, { first })`. `first` is the view a page gets as it opens or comes back after a lost connection, the place for what's too big to send on every change. `refuse('why')` turns an action down and the page is told why; what an action returns comes back to the page as `result`.
-
-**Time.** `every(ms, tick)` is a loop and `after(ms, then)` a one-shot delay; both stop when the game is removed, and a removed game broadcasts and publishes nothing.
-
-**Who's here.** A page announces its game and player; `onPresence(id, online)` hears the last page of a player close (after `Server.LEFT_AFTER_MS`, so a reload comes back within it) and `people()` is who's here. `addPlayer(name, { bot: true })` is a computer player, always here and left out of `people()`. Every view carries `watchers`, the pages watching without playing, and `onWatchers(count)` hears it change.
-
-**Saves.** With a `database` (a file path), each game is saved soon after a change and no later than `Game.SAVE_WITHIN_MS`, and written at once on the way out. `dataPath('file.json')` is where a game keeps a file of its own; a working copy run beside the live one (GAME_DATA, GAME_DATABASE and GAME_BUILD) keeps its files, saves and page apart.
-
-**Routes.** `basicGameRoutes()` is `GET /games` (a game made with `private: true` only when `?include=` names it), `GET /games/:id`, `POST /games`, `POST /games/:id/join`, `POST /games/:gameId/:playerId/exit` and `DELETE /games/:id` (`deleteOnlyEmpty: true` keeps a game someone is in).
-
-**The dev console.** In development the terminal takes `b` (build), `stop`, `games`, `inspect <id>`, `stats`, and the game's own commands (`devConsole: (line, server) => ...`).
-
-## The page
-
-From `@vanilla-bean/web-game-framework/client`:
-
-| Kit | What it does |
-| --- | --- |
-| `enterGame(gameId, { onState, onUpdate, watch, owner, gone, home })` | Opens a game on the page as this browser's seat (or to watch), with each view the server sends; a gone game forgets the seat and, without `gone`, says so and goes `home`; an `owner` view that's destroyed stops it |
-| `act(name, data, { quiet })` | Sends an action; resolves to `{ ok, result }` or `{ ok: false, error }`, a refusal shown unless `quiet` |
-| `joinAndPlay(gameId, { name, body })` | Joins as this browser's seat or a new player and goes to play |
-| `seatOf`, `forgetSeat`, `seatedGames`, `lastName` | This browser's seat in each game, and the name it joined with last |
-| `createInput({ keys, onPress })` | The keyboard, on-screen buttons (`hold`) and the pointer over a play area (`pointer`), let go when the window loses focus |
-| `isTouch()`, `inputBlocked(event)` | Whether to show touch controls; whether a key or press belongs to a dialog or a field rather than the game |
-| `createSound({ effects, music, channels })` | `play`, `loop`, `playUrl` (resolves with how long it plays), `music(name, { cut })`, `hush`, volumes and mute kept, nothing lost to the first-tap rule; an effect can be a function given the AudioContext |
-| `stayFresh({ isBusy })` | Moves a page left open onto the server's newest build, when it loses nothing |
-| `stayAwake()`, `nudge({ pattern, color })` | Keeps a phone's screen on; buzzes it and flashes the screen |
-| `joinUrl(gameId)` | The address a phone on the network opens to join (never localhost) |
-| `paths`, `href`, `pathsWith` | Every screen's path, and links built from them: `href(paths.play, { gameId })` |
-
-## The lobby
-
-`watchGames(onChange)` is the lobby's list without its drawing: it hears loading, each list (kept current as games and players come and go), or a failure with `retry`, and each game carries `seat`, this browser's player in it. The private games this browser sits in are listed beside everyone's. `randomName()` names a player who joins without typing.
-
-The UI draws it two ways: `GameTiles` (picture first: each game a card with who's in it, play or join with no form, watch, and a bin pressed twice; `tile(game)` adds a game's own content) and the `Hub` (a list; `tiles: true` draws `GameTiles` instead). `Join` (`quick: true` joins with no form) and `Create` complete it. Import them and pass options; a game whose lobby is its own shape builds it on `watchGames` and `joinAndPlay`.
-
-## A TV and an open table
-
-`watchAll(gameIds, { onState })` watches several games on one page; `followGame(pick, { onState, onSwitch })` keeps a TV on the game `pick(games)` chooses and moves on when it ends. While a page watches, every view's `watchers` is above 0: a phone can turn into a remote and `sound.hush` the show.
-
-An open table is one shared state anyone's page changes, with no seats (a library, a scoreboard, a tool):
 
 ```js
-// shared/ops.js, imported by both sides
-export const apply = (state, op) => ({ ...state, [op.who]: (state[op.who] ?? 0) + op.by });
+// On the page
+import { act, enterGame } from '@vanilla-bean/web-game-framework/client';
 
-// server.js
-new Server({ Game: createTable({ apply, initial: () => ({}) }), table: true, database: './data/games.json' });
+await enterGame(gameId, { onState: view => draw(view) });
 
-// a page
-const table = await openTable({ apply, onState: state => draw(state) });
-table.change({ who: 'Ana', by: 1 }); // shown at once, sent, taken back if refused, kept if offline
+act('answer', { choice: 'B' });
 ```
 
-## UI
+There is no state to keep in step on the page, and no message to design. A page can't act as somebody else, a refusal shows up as a notice where it was pressed, and a phone that loses its connection is sent the game again when it's back.
 
-From `@vanilla-bean/web-game-framework/ui`: `Stage` (the play area, filling the screen), `JoinCard` (a QR code and address a phone can open), `SoundToggle` (`icons` for a game's own), `ExitDialog` (`beforeExit`, `endLabel` to end the game for everyone), `GameTiles`, `Hub`, `Join`, `Create`, `GameInfoPopover`, and the layout `View`, `Toolbar` and `Body`. See [ui/README.md](./ui/README.md).
+## What it does
 
-## Hosting: status and builds
+### Gets people in
 
-Every game answers `GET /.well-known/web-game` with its status: connections, games and players, uptime and memory, the game's own `status` metrics, and each listed room with where to watch it. The shape is `core/status.js`'s `WebGameStatus`, with `sampleStatus` and `isStatus` for a watcher's tests. `GET /.well-known/web-game-build` says which build of its page it serves, for `stayFresh`. A game's `package.json` names what a host needs to run it:
+A lobby that keeps itself current, joining with or without typing a name, and a QR code with an address a phone can really open, even when you opened the game as `localhost`.
 
-```json
-"webGame": { "title": "Moon Game", "entry": "server.js", "portVia": "env", "database": "data/games.json" }
+![The lobby drawn as tiles: three games, each with its players, a Join button, or Play where this browser already has a seat, and buttons to watch it or bin it](docs/img/tiles.png)
+
+More in [Getting players in](docs/LOBBY.md).
+
+### Puts the show on a TV
+
+Any page can watch without playing. The game knows when one does, so phones can turn into remotes and leave the big picture, and the sound, to the TV.
+
+![Doodle Duel on a TV, waiting for players: one of two is here, beside a large code to scan](docs/img/tv-waiting.png)
+
+More in [A TV and phones](docs/TV.md).
+
+### Plays on whatever they have
+
+Arrow keys and WASD, on-screen buttons and a finger on the play area go through one set of controls. The play area fills the screen, sounds wait for the first tap as browsers insist, and a phone stays awake and buzzes on your turn.
+
+More in [The page](docs/THE_PAGE.md).
+
+### Remembers
+
+Give it a file path and every game is saved soon after a change, and again on the way out. When your state changes shape, a migration brings old saves along.
+
+More in [Saving games](docs/SAVING.md).
+
+## What it isn't for
+
+It runs one server on one machine, holds every game in memory and saves to a JSON file. That suits a house, a party or an office, not thousands of strangers. There are no accounts, and anyone who can reach the server can make and delete games. The server decides everything, so a fast shooter would need prediction on the page that you'd write yourself.
+
+## Adding it to a project
+
+```sh
+bun add @vanilla-bean/web-game-framework @vanilla-bean/components
 ```
 
-## Advanced: EventRouter and broadcasts
+The pages are built with [@vanilla-bean/components](https://github.com/fatlard1993/vanilla-bean-components), which the framework needs beside it. The server needs Bun; the pages target the last two versions of Chrome, Edge, Firefox and Safari.
 
-Actions and views cover what most games need. A game that streams changes (a world too big to send whole on every tick) broadcasts them: `broadcast(key, data)` goes to every page on the game, and the page routes them with `createClientEventRouter({ gameId, events })` and `router.on(key, handler)` (wildcards like `'player:*'` match too). Declare the keys once, in `static events` on the Game and `events` on the router, and in development a broadcast not declared, or an event no handler hears, is said; `router.unhandled()` names the declared events nothing handles, for a test to expect none. Such a game puts its whole world in `viewFor`'s `first` view, which a page is sent again after a lost connection, so what it missed while away is never lost.
+## Learn more
 
-## Development
+Every page, also as a site at [fatlard1993.github.io/web-game-framework](https://fatlard1993.github.io/web-game-framework/):
 
-```bash
-bun install
-bun test
-bun run check:scaffold   # a game made from the scaffold installs, tests and builds on this checkout
-```
-
-A push lints, tests, checks the formatting, checks that the component library's peer floor is the one the framework is tested on, and runs the scaffold check. `examples/clicker-game` is an older example built on broadcasts and the EventRouter.
+- [Getting started](docs/GETTING_STARTED.md): a new game, what's in it, and a first rule of your own.
+- [The game, on the server](docs/THE_GAME.md): actions, views, time, and who's here.
+- [The page](docs/THE_PAGE.md): showing the game, controls, sound, and phones.
+- [Getting players in](docs/LOBBY.md): the lobby, joining, seats and private games.
+- [A TV and phones](docs/TV.md): pages that watch, and phones as remotes.
+- [Saving games](docs/SAVING.md): what's saved and when, and changing its shape later.
+- [An open table](docs/OPEN_TABLE.md): one shared thing anyone can change, with no seats.
+- [Streaming changes](docs/STREAMING.md): for a world too big to send whole.
+- [Hosting a game](docs/HOSTING.md): running it for real, and what's open to whom.
+- [What makes it feel good](GAME_RULES.md): how a game on the framework is written, for you and for Claude.
+- [UI options](ui/README.md): every option of the lobby's views and the pieces of a screen.
+- [Games made with it](docs/EXAMPLES.md): real ones, with their code.
+- [Working on the framework](docs/DEVELOPMENT.md): its tests, and how these docs are made.
 
 ## License
 

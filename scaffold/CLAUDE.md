@@ -24,7 +24,7 @@ How a game on the framework is written, its kits and what makes a game feel good
 
 @node_modules/@vanilla-bean/web-game-framework/GAME_RULES.md
 
-Read the docs before building anything the framework or the component library might already do: `node_modules/@vanilla-bean/web-game-framework/README.md`; `node_modules/@vanilla-bean/components/README.md`, where every component's folder holds a `<Name>.lld.md` stating what it does and why, and `app/README.md` for the server helpers.
+Read the docs before building anything the framework or the component library might already do: `node_modules/@vanilla-bean/web-game-framework/README.md`, whose Learn more names a page in its `docs/` for each part of a game; `node_modules/@vanilla-bean/components/README.md`, where every component's folder holds a `<Name>.lld.md` stating what it does and why, and `app/README.md` for the server helpers.
 
 ## This game's own
 
