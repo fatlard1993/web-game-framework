@@ -5,6 +5,7 @@
 	"description": "Lightweight framework for building multiplayer web games with Bun and WebSockets",
 	"license": "MIT",
 	"author": "fatlard1993",
+	"homepage": "https://fatlard1993.github.io/web-game-framework/",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/fatlard1993/web-game-framework"
@@ -72,7 +73,8 @@
 		"test": "bun test",
 		"test:watch": "bun test --watch",
 		"check:scaffold": "bun scripts/check-scaffold.js",
-		"screenshots": "bun scripts/screenshots.js"
+		"screenshots": "bun scripts/screenshots.js",
+		"build:site": "bun scripts/buildSite.js"
 	},
 	"dependencies": {
 		"lowdb": "^7.0.1",
@@ -100,6 +102,7 @@
 		"eslint-plugin-write-good-comments": "^0.2.0",
 		"globals": "^17.14.0",
 		"happy-dom": "^21.0.4",
+		"marked": "^18.4.5",
 		"prettier": "^3.10.1",
 		"puppeteer-core": "^26.3.0"
 	}

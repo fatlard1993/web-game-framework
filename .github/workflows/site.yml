@@ -1,0 +1,54 @@
+name: site
+
+# The docs site, the README, docs/ and the pages site/site.js names, at https://fatlard1993.github.io/web-game-framework/
+on:
+  push:
+    branches: [main]
+    paths:
+      [
+        README.md,
+        GAME_RULES.md,
+        ui/README.md,
+        docs/**,
+        site/**,
+        scripts/buildSite.js,
+        package.json,
+        bun.lock,
+        .github/workflows/site.yml,
+      ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      # Without the install's own scripts, which set up git hooks
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run build:site --pages https://fatlard1993.github.io/web-game-framework/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
